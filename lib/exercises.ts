@@ -35,12 +35,6 @@ export const REST_SECONDS_BY_EXERCISE: Record<string, [number, number]> = {
   'Muscle up': [180, 300],
   'Ring muscle up': [180, 300],
 
-  // Pull horizontal moins nerveux
-  'Body rows': [120, 180],
-  'Ring rows': [120, 180],
-
-  // Préhab / isolation
-  'Ring face Pull': [45, 90],
   'Face Pull': [45, 90],
 
   // Levers / skills statiques lourds
@@ -66,12 +60,8 @@ export const REST_SECONDS_BY_EXERCISE: Record<string, [number, number]> = {
   'Handstand hold': [60, 180],
 
   Dips: [180, 300],
-  'Bar dips': [180, 300],
-  'Ring dips': [180, 300],
 
   'Ring support hold': [90, 180],
-  'L-sit dips': [180, 300],
-  'Korean dips': [180, 300],
 
   // ===== CORE / SKILL =====
   'L-sit hold': [90, 180],
@@ -84,63 +74,20 @@ export const REST_SECONDS_BY_EXERCISE: Record<string, [number, number]> = {
   Plank: [60, 120],
   'Side plank': [60, 120],
   'Hollow body hold': [60, 120],
-  'Arch hold': [60, 120],
 
   // ===== LEGS BODYWEIGHT =====
   'Pistol squat': [120, 240],
-  'Shrimp squat': [120, 240],
-  'Sissy squat': [60, 120],
-  'Jump squat': [120, 180],
-  'Bulgarian split squat': [90, 180],
-  Lunges: [60, 120],
-  'Reverse lunges': [60, 120],
-  'Walking lunges': [60, 120],
-  'Calf raises': [45, 90],
-  'Single leg calf raise': [45, 90],
-  'Nordic curl': [180, 300],
-  'Glute bridge': [60, 120],
-  'Single leg glute bridge': [60, 120],
-  'Hip thrust': [90, 180],
-
-  // ===== MUSCULATION PUSH =====
-  'Incline bench press': [90, 180],
-  'Decline bench press': [90, 180],
-  'Dumbbell bench press': [90, 180],
-  'Incline dumbbell press': [90, 180],
-  'Dumbbell flyes': [45, 90],
-  'Cable flyes': [45, 90],
 
   'Overhead press': [180, 300],
-  'Overhead press dumbell': [180, 300],
-  'Overhead press dumbell - standing': [180, 300],
 
   'Lateral raises': [45, 90],
-  'Front raises': [45, 90],
-  'Rear delt flyes': [45, 90],
-  'Tricep dips': [60, 120],
-  'Tricep extensions': [45, 90],
-  'Overhead tricep extension': [45, 90],
-  'Cable tricep pushdown': [45, 90],
-  'Close grip bench press': [180, 300],
 
   // ===== MUSCULATION PULL =====
-  'Barbell row': [180, 300],
-  'T-bar row': [90, 180],
   'Bicep curls': [45, 90],
   'Hammer curls': [45, 90],
   'Jefferson curls': [45, 90],
-  Shrugs: [45, 90],
-  'Upright row': [60, 120],
 
-  // ===== LOWER / CORE / CONDITIONING =====
-  'Front squat': [180, 300],
-  'Russian twist': [45, 90],
-  Crunches: [45, 90],
-  'Sit ups': [45, 90],
-  'Bicycle crunches': [45, 90],
   Bike: [60, 180],
-  'Mountain climbers': [45, 90],
-  Burpees: [60, 120],
 };
 
 export const EXERCISE_TAGS = [
@@ -507,10 +454,32 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
     equipment: 'parallette',
     exoVariants: ['bent arm'],
   },
+  {
+    name: 'Rows',
+    tags: ['Back', 'Lats', 'Biceps', 'Compound', 'Pulling'],
+    favorite: true,
+    isPowerlifting: false,
+    bodyweight: true,
+    repType: 'reps',
+    category: ['pull_horizontal', 'core'],
+    strengthType: 'hypertrophy',
+    equipment: 'rings',
+  },
 
   // ===== CALISTHÉNIE - CORE =====
   {
     name: 'L-sit hold',
+    tags: ['Core', 'Abs', 'Triceps', 'Isometric'],
+    favorite: false,
+    isPowerlifting: false,
+    bodyweight: true,
+    repType: 'time',
+    category: ['core', 'skill'],
+    strengthType: 'skill',
+    equipment: 'bar',
+  },
+  {
+    name: 'V-sit hold',
     tags: ['Core', 'Abs', 'Triceps', 'Isometric'],
     favorite: false,
     isPowerlifting: false,
@@ -640,29 +609,6 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
     equipment: 'dumbbell',
   },
 
-  // ===== MUSCULATION CLASSIQUE - UPPER BODY PULLING =====
-  {
-    name: 'Barbell row',
-    tags: ['Back', 'Lats', 'Biceps', 'Compound', 'Pulling'],
-    favorite: false,
-    isPowerlifting: true,
-    bodyweight: false,
-    repType: 'reps',
-    category: ['pull_horizontal', 'core'],
-    strengthType: 'strength',
-    equipment: 'barbell',
-    description: {
-      title: 'Focus : Épaisseur du dos & Transfert Muscle-up.',
-      content: `
-      <ul class="list-disc pl-4 space-y-1">
-        <li><strong>Placement :</strong> Buste à 45°, dos plat, genoux déverrouillés.</li>
-        <li><strong>Exécution :</strong> Tire la barre vers le nombril en resserrant volontairement les omoplates.</li>
-        <li><strong>Astuce :</strong> Imagine que tu veux couder quelqu'un derrière toi pour engager les dorsaux.</li>
-      </ul>
-  
-  `,
-    },
-  },
   {
     name: 'Face Pull',
     tags: ['Shoulders', 'Back', 'Isolation', 'Pulling'],
@@ -677,6 +623,17 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
 
   {
     name: 'Bicep curls',
+    tags: ['Biceps', 'Isolation', 'Pulling'],
+    favorite: false,
+    isPowerlifting: false,
+    bodyweight: false,
+    repType: 'reps',
+    category: ['pull_vertical'],
+    strengthType: 'hypertrophy',
+    equipment: 'dumbbell',
+  },
+  {
+    name: 'Hemmer curls',
     tags: ['Biceps', 'Isolation', 'Pulling'],
     favorite: false,
     isPowerlifting: false,

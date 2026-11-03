@@ -900,10 +900,10 @@ export function LogView() {
 
       {/* Header */}
       <div className="sticky top-0 z-10 bg-background">
-        <div className="flex items-center justify-between my-2">
+        <div className="flex items-center justify-between my-1">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold tracking-tight">Log Workout</h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {new Date().toLocaleDateString('fr-FR', {
                 weekday: 'long',
                 year: 'numeric',

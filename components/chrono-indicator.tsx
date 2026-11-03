@@ -109,7 +109,7 @@ export function ChronoIndicator() {
   const hasStarted = elapsedSeconds > 0 || isRunning;
 
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 px-4 py-2 shadow-md backdrop-blur-md">
+    <div className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary/10 to-primary/5 border border-primary/20 px-2 py-2 shadow-md backdrop-blur-md">
       {/* Icône du chrono */}
       <Timer className={`h-7 w-7 text-green-600 ${isRunning ? 'animate-pulse' : ''}`} />
 
