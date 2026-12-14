@@ -131,27 +131,31 @@ export function QuickAiPopin({
 
   return (
     <>
-      {/* Floating Sticky Trigger Button */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={cn(
-          'fixed bottom-20 right-4 z-40',
-          'flex items-center gap-1.5 px-3 py-2 rounded-full',
-          'bg-gradient-to-r from-primary via-emerald-600 to-sky-600 text-white',
-          'shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer',
-          'border border-white/20 backdrop-blur-md'
-        )}
-        title="Ouvrir le coach IA pour la séance"
-      >
-        <Sparkles className="h-4 w-4 fill-current animate-pulse" />
-        <span className="text-xs font-bold tracking-tight">What's next ?</span>
-        {todaySession.length > 0 && (
-          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-[10px] font-bold">
-            {todaySession.length}
-          </span>
-        )}
-      </button>
+      {/* Floating Sticky Trigger Button Container - Aligned with max-w-md layout */}
+      <div className="fixed bottom-20 left-0 right-0 z-40 pointer-events-none">
+        <div className="mx-auto max-w-md px-4 flex justify-end">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className={cn(
+              'pointer-events-auto relative',
+              'flex h-11 w-11 items-center justify-center rounded-full',
+              'bg-gradient-to-tr from-primary via-emerald-600 to-sky-600 text-white',
+              'shadow-lg hover:shadow-xl hover:scale-110 active:scale-95 transition-all duration-200 cursor-pointer',
+              'border border-white/25 backdrop-blur-md'
+            )}
+            title="Coach IA · What's next ?"
+            aria-label="Coach IA · What's next ?"
+          >
+            <Sparkles className="h-5 w-5 fill-current" />
+            {todaySession.length > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary-foreground text-primary text-[10px] font-extrabold shadow-xs border border-background">
+                {todaySession.length}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
 
       {/* Popin / Modal Dialog */}
       <Dialog.Root open={open} onOpenChange={setOpen}>

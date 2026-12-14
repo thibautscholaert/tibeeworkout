@@ -1210,22 +1210,28 @@ export function LogView() {
             <div className="space-y-2">
               {/* Exercise Favorites - Subtle suggestions */}
               {mostPracticedExercises.length > 0 && (
-                <div className="flex gap-1 flex-wrap items-center justify-between overflow-y-auto h-16">
-                  {mostPracticedExercises.map((exerciseName) => (
-                    <button
-                      key={exerciseName}
-                      type="button"
-                      onClick={() => handleExerciseSelect(exerciseName)}
-                      className={cn(
-                        'px-1 py-1.5 rounded-md text-xs font-medium transition-all duration-200',
-                        'border border-border/40 bg-muted/30 hover:bg-muted/60 hover:border-border/60',
-                        'text-muted-foreground hover:text-foreground',
-                        selectedExercise === exerciseName && 'bg-primary/10 border-primary/30 text-primary'
-                      )}
-                    >
-                      <span className="text-ellipsis overflow-hidden max-w-[6rem] block truncate">{exerciseName}</span>
-                    </button>
-                  ))}
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+                    <Star className="h-3 w-3 text-amber-500 fill-current" />
+                    <span>Favoris récents</span>
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 items-center">
+                    {mostPracticedExercises.map((exerciseName) => (
+                      <button
+                        key={exerciseName}
+                        type="button"
+                        onClick={() => handleExerciseSelect(exerciseName)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-200 shrink-0 cursor-pointer',
+                          'border border-border/50 bg-card hover:bg-accent hover:border-border',
+                          'text-muted-foreground hover:text-foreground',
+                          selectedExercise === exerciseName && 'bg-primary text-primary-foreground font-semibold border-primary shadow-xs'
+                        )}
+                      >
+                        {exerciseName}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -1418,13 +1424,43 @@ export function LogView() {
                   className="h-10 text-lg font-semibold text-center"
                   {...register('weight', { valueAsNumber: true })}
                 />
+                <div className="flex items-center gap-1 justify-center pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setValue('weight', 0, { shouldDirty: true, shouldValidate: true })}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
+                  >
+                    BW
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setValue('weight', Math.max(0, (watch('weight') || 0) - 2.5), { shouldDirty: true, shouldValidate: true })}
+                    className="text-[10px] px-1 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
+                  >
+                    -2.5
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setValue('weight', (watch('weight') || 0) + 2.5, { shouldDirty: true, shouldValidate: true })}
+                    className="text-[10px] px-1 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
+                  >
+                    +2.5
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setValue('weight', (watch('weight') || 0) + 5, { shouldDirty: true, shouldValidate: true })}
+                    className="text-[10px] px-1 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
+                  >
+                    +5
+                  </button>
+                </div>
                 {errors.weight && <p className="text-sm text-destructive">{errors.weight.message}</p>}
               </div>
 
               <div className="flex flex-col gap-1">
                 <Label htmlFor="reps" className="text-sm text-muted-foreground">
                   {selectedExerciseData?.repType === 'time'
-                    ? `Temps (${selectedExerciseData?.repTypeUnit === 'minute' ? 'minutes' : 'secondes'})`
+                    ? `Temps (${selectedExerciseData?.repTypeUnit === 'minute' ? 'min' : 'sec'})`
                     : 'Reps'}
                 </Label>
                 <Input
@@ -1435,6 +1471,36 @@ export function LogView() {
                   className="h-10 text-lg font-semibold text-center"
                   {...register('reps', { valueAsNumber: true })}
                 />
+                <div className="flex items-center gap-1 justify-center pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setValue('reps', Math.max(1, (watch('reps') || 1) - 1), { shouldDirty: true, shouldValidate: true })}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
+                  >
+                    -1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setValue('reps', (watch('reps') || 0) + 1, { shouldDirty: true, shouldValidate: true })}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
+                  >
+                    +1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setValue('reps', (watch('reps') || 0) + 2, { shouldDirty: true, shouldValidate: true })}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
+                  >
+                    +2
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setValue('reps', (watch('reps') || 0) + 5, { shouldDirty: true, shouldValidate: true })}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
+                  >
+                    +5
+                  </button>
+                </div>
                 {errors.reps && <p className="text-sm text-destructive">{errors.reps.message}</p>}
               </div>
 
@@ -1923,26 +1989,28 @@ export function LogView() {
 
             <Separator className="my-3" />
 
-            {/* Résumé global de la session - Amélioré */}
-            <div className="mt-6 rounded-xl bg-gradient-to-r from-primary/5 to-primary/10 border border-primary/20 p-4">
+            {/* Résumé global de la session */}
+            <div className="mt-6 rounded-xl bg-gradient-to-r from-primary/5 via-primary/10 to-transparent border border-primary/20 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Target className="h-5 w-5 text-primary" />
-                  <span className="font-semibold">Résumé de la session</span>
+                  <Target className="h-4 w-4 text-primary" />
+                  <span className="font-semibold text-sm">Résumé de la session</span>
                 </div>
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-4 text-center">
-                <div>
-                  <div className="text-lg font-bold text-primary">{todaySessionGrouped.length}</div>
-                  <div className="text-xs text-muted-foreground">Exercices</div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2.5 rounded-lg bg-background/60 border border-border/50 shadow-2xs">
+                  <div className="text-xl font-black text-primary">{todaySessionGrouped.length}</div>
+                  <div className="text-[11px] text-muted-foreground font-medium">Blocs / Exos</div>
                 </div>
-                <div>
-                  <div className="text-lg font-bold text-primary">{todaySession.length}</div>
-                  <div className="text-xs text-muted-foreground">Séries totales</div>
+                <div className="p-2.5 rounded-lg bg-background/60 border border-border/50 shadow-2xs">
+                  <div className="text-xl font-black text-primary">{todaySession.length}</div>
+                  <div className="text-[11px] text-muted-foreground font-medium">Séries totales</div>
                 </div>
-                <div>
-                  <div className="text-lg font-bold text-primary">{todaySession.reduce((total, set) => total + set.reps, 0)}</div>
-                  <div className="text-xs text-muted-foreground">Reps totales</div>
+                <div className="p-2.5 rounded-lg bg-background/60 border border-border/50 shadow-2xs">
+                  <div className="text-xl font-black text-primary">
+                    {todaySession.reduce((total, set) => total + set.reps, 0)}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground font-medium">Reps / Secs</div>
                 </div>
               </div>
             </div>
