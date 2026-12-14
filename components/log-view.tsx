@@ -1,7 +1,8 @@
 'use client';
 
-import { deleteWorkoutSet, saveWorkoutSet } from '@/app/actions';
+import { deleteWorkoutCombo, deleteWorkoutSet, saveWorkoutSet } from '@/app/actions';
 import { ChronoIndicator } from '@/components/chrono-indicator';
+import { ComboForm } from '@/components/combo-form';
 import { ExerciseTutorials } from '@/components/exercise-tutorials';
 import { NotesForm } from '@/components/notes-form';
 import { Badge } from '@/components/ui/badge';
@@ -26,7 +27,7 @@ import { EXERCISES, getDefaultEquipment } from '@/lib/exercises';
 import { useReactFormPersistence } from '@/lib/form-persistence';
 import { setFormSchema, WORKOUT_EQUIPMENT, WORKOUT_VARIANTS, WorkoutEquipment, WorkoutVariant, type SetFormData } from '@/lib/schemas';
 import { getWithTTL, setWithTTL } from '@/lib/storage';
-import { getTodaySession, groupTodaySessionByExercise } from '@/lib/today-session';
+import { getTodaySession, groupTodaySession } from '@/lib/today-session';
 import type { WorkoutSet } from '@/lib/types';
 import { areSameVariants, cn, formatReps, formatWeight, roundToNearest5 } from '@/lib/utils';
 import { useWorkout } from '@/lib/workout-context';
@@ -129,7 +130,6 @@ function formatDuration(milliseconds: number): string {
 }
 
 function getSetScore(set: WorkoutSet | null | undefined): number {
-  console.log('set', set);
   if (!set) return 0;
 
   const weight = set.weight > 0 ? set.weight : 1;
@@ -346,6 +346,9 @@ export function LogView() {
   const [restAlert, setRestAlert] = useState<RestAlertState | null>(null);
   const [setToDelete, setSetToDelete] = useState<WorkoutSet | null>(null);
   const [deletingSetKey, setDeletingSetKey] = useState<string | null>(null);
+  const [logMode, setLogMode] = useState<'single' | 'combo'>('single');
+  const [comboToDelete, setComboToDelete] = useState<{ comboId: string; name: string; count: number } | null>(null);
+  const [isDeletingCombo, setIsDeletingCombo] = useState(false);
 
   // Load selected program/day from localStorage on mount
   useEffect(() => {
@@ -512,7 +515,7 @@ export function LogView() {
   const lastLoggedSet = todaySession[todaySession.length - 1] ?? null;
 
   const todaySessionGrouped = useMemo(() => {
-    return groupTodaySessionByExercise(todaySession);
+    return groupTodaySession(todaySession);
   }, [todaySession]);
 
   // Obtenir les suggestions intelligentes (array)
@@ -566,6 +569,8 @@ export function LogView() {
       const result = await deleteWorkoutSet({
         exerciseName: setToDelete.exerciseName,
         timestamp: setToDelete.sourceTimestamp ?? setToDelete.timestamp.toISOString(),
+        comboId: setToDelete.comboId,
+        comboOrder: setToDelete.comboOrder,
       });
 
       if (result.success) {
@@ -582,6 +587,27 @@ export function LogView() {
       setDeletingSetKey(null);
     }
   }, [fetchHistory, setToDelete]);
+
+  const handleDeleteCombo = useCallback(async () => {
+    if (!comboToDelete) return;
+
+    setIsDeletingCombo(true);
+    try {
+      const result = await deleteWorkoutCombo(comboToDelete.comboId);
+      if (result.success) {
+        toast.success('Combo supprimé');
+        setComboToDelete(null);
+        fetchHistory(true);
+      } else {
+        toast.error(result.error || 'Impossible de supprimer le combo');
+      }
+    } catch (error) {
+      console.error('Failed to delete combo:', error);
+      toast.error('Impossible de supprimer le combo');
+    } finally {
+      setIsDeletingCombo(false);
+    }
+  }, [comboToDelete, fetchHistory]);
 
   // Obtenir la suggestion actuelle en fonction de l'index
   const suggestions = useMemo(() => {
@@ -898,6 +924,23 @@ export function LogView() {
         onConfirm={handleDeleteSet}
       />
 
+      <ConfirmationDialog
+        open={Boolean(comboToDelete)}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingCombo) {
+            setComboToDelete(null);
+          }
+        }}
+        title="Supprimer tout le combo ?"
+        description={
+          comboToDelete ? `Êtes-vous sûr de vouloir supprimer le combo "${comboToDelete.name}" (${comboToDelete.count} exercices) ?` : undefined
+        }
+        confirmLabel="Supprimer le combo"
+        destructive
+        isConfirming={isDeletingCombo}
+        onConfirm={handleDeleteCombo}
+      />
+
       {/* Header */}
       <div className="sticky top-0 z-10 bg-background">
         <div className="flex items-center justify-between my-1">
@@ -920,352 +963,388 @@ export function LogView() {
 
       <RestTimeStatus restAlert={restAlert} lastSet={lastLoggedSet} />
 
-      {/* Program and Day Selection */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="space-y-2">
-          <Label htmlFor="program" className="text-sm text-muted-foreground">
-            Programme
-          </Label>
-          <Popover open={programOpen} onOpenChange={setProgramOpen}>
-            <PopoverTrigger asChild>
-              <Button variant="outline" role="combobox" aria-expanded={programOpen} className="w-full justify-between">
-                {selectedProgramData?.title || 'Select program...'}
-                <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="start">
-              <div className="max-h-[300px] overflow-y-auto p-1">
-                {workoutPrograms.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">No programs found.</p>
-                ) : (
-                  workoutPrograms.map((program) => (
-                    <button
-                      key={program.id}
-                      type="button"
-                      onClick={() => {
-                        handleProgramSelect(program.id);
-                      }}
-                      className={cn(
-                        'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
-                        'hover:bg-accent hover:text-accent-foreground',
-                        selectedProgram === program.id && 'bg-accent/50'
-                      )}
-                    >
-                      <Check className={cn('mr-2 h-4 w-4', selectedProgram === program.id ? 'opacity-100' : 'opacity-0')} />
-                      {program.title}
-                    </button>
-                  ))
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="day" className="text-sm text-muted-foreground">
-            {hasOnlyAnyDay ? 'Session' : 'Jour'}
-          </Label>
-          <Popover open={sessionOpen} onOpenChange={setSessionOpen}>
-            <PopoverTrigger asChild>
-              <Button variant="outline" role="combobox" aria-expanded={sessionOpen} className="w-full justify-between" disabled={!selectedProgram}>
-                {selectedSession || `Select ${hasOnlyAnyDay ? 'session' : 'jour'}...`}
-                <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="start">
-              <div className="max-h-[300px] overflow-y-auto p-1">
-                {availableDays.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">
-                    {selectedProgram ? 'No sessions found.' : 'Select a program first.'}
-                  </p>
-                ) : (
-                  availableDays.map((session) => {
-                    const isAnyDay = session.day.toLowerCase() === 'any';
-                    return (
-                      <button
-                        key={session.session}
-                        type="button"
-                        onClick={() => {
-                          handleSessionSelect(isAnyDay ? session.session : session.day);
-                        }}
-                        className={cn(
-                          'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
-                          'hover:bg-accent hover:text-accent-foreground',
-                          (selectedSession === session.session || selectedSession === session.day) && 'bg-accent/50'
-                        )}
-                      >
-                        <Check
-                          className={cn(
-                            'mr-2 h-4 w-4',
-                            selectedSession === session.session || selectedSession === session.day ? 'opacity-100' : 'opacity-0'
-                          )}
-                        />
-                        {isAnyDay ? `${session.session}` : `${session.day}`}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
+      {/* Mode Switcher */}
+      <div className="grid grid-cols-2 gap-2 my-2 p-1 bg-muted/60 rounded-xl border border-border/50">
+        <button
+          type="button"
+          onClick={() => setLogMode('single')}
+          className={cn(
+            'flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            logMode === 'single' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+          )}
+        >
+          <Dumbbell className="h-4 w-4 text-primary" />
+          <span>Série simple</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setLogMode('combo')}
+          className={cn(
+            'flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            logMode === 'combo' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+          )}
+        >
+          <Zap className="h-4 w-4 text-amber-500 fill-current" />
+          <span>Combo / Enchaînement</span>
+        </button>
       </div>
 
-      <Separator className="my-2" />
+      {logMode === 'combo' ? (
+        <ComboForm fetchHistory={fetchHistory} setRestAlert={setRestAlert} />
+      ) : (
+        <>
+          {/* Program and Day Selection */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="space-y-2">
+              <Label htmlFor="program" className="text-sm text-muted-foreground">
+                Programme
+              </Label>
+              <Popover open={programOpen} onOpenChange={setProgramOpen}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" role="combobox" aria-expanded={programOpen} className="w-full justify-between">
+                    {selectedProgramData?.title || 'Select program...'}
+                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="start">
+                  <div className="max-h-[300px] overflow-y-auto p-1">
+                    {workoutPrograms.length === 0 ? (
+                      <p className="py-6 text-center text-sm text-muted-foreground">No programs found.</p>
+                    ) : (
+                      workoutPrograms.map((program) => (
+                        <button
+                          key={program.id}
+                          type="button"
+                          onClick={() => {
+                            handleProgramSelect(program.id);
+                          }}
+                          className={cn(
+                            'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
+                            'hover:bg-accent hover:text-accent-foreground',
+                            selectedProgram === program.id && 'bg-accent/50'
+                          )}
+                        >
+                          <Check className={cn('mr-2 h-4 w-4', selectedProgram === program.id ? 'opacity-100' : 'opacity-0')} />
+                          {program.title}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
 
-      {/* Form */}
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-        {/* Smart Suggestions */}
-        {suggestions.nextExercise && (
-          <Card className="bg-gradient-to-r from-primary/10 to-primary/5 border-primary/20">
-            <CardContent className="px-2">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-1">
-                  <Flame className="h-4 w-4 text-orange-500" />
-                  <span className="font-semibold text-sm">
-                    Suggestion{' '}
-                    <span className="font-normal text-xs">
-                      ({suggestionIndex + 1}/{allSuggestions.length})
-                    </span>
-                  </span>
-                </div>
-                <Badge variant={suggestions.isCompletingCurrentExercise ? 'default' : 'outline'} className="shrink-0 text-xs">
-                  {suggestions.completedSeries}/{suggestions.totalSeries} série{`${suggestions.totalSeries > 1 ? 's' : ''}`}
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1 justify-between">
-                    <p className="font-medium text-sm overflow-ellipsis line-clamp-1">{suggestions.nextExercise}</p>
-                    <div className="flex gap-1">
-                      {suggestions.suggestedVariants.map((suggestedVariant) => (
-                        <Badge variant="secondary" className="shrink-0 text-xs">
-                          {suggestedVariant}
-                        </Badge>
-                      ))}
-                      {suggestions.suggestedExoVariant && (
-                        <Badge variant="secondary" className="shrink-0 text-xs">
-                          {suggestions.suggestedExoVariant}
-                        </Badge>
+            <div className="space-y-2">
+              <Label htmlFor="day" className="text-sm text-muted-foreground">
+                {hasOnlyAnyDay ? 'Session' : 'Jour'}
+              </Label>
+              <Popover open={sessionOpen} onOpenChange={setSessionOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={sessionOpen}
+                    className="w-full justify-between"
+                    disabled={!selectedProgram}
+                  >
+                    {selectedSession || `Select ${hasOnlyAnyDay ? 'session' : 'jour'}...`}
+                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="start">
+                  <div className="max-h-[300px] overflow-y-auto p-1">
+                    {availableDays.length === 0 ? (
+                      <p className="py-6 text-center text-sm text-muted-foreground">
+                        {selectedProgram ? 'No sessions found.' : 'Select a program first.'}
+                      </p>
+                    ) : (
+                      availableDays.map((session) => {
+                        const isAnyDay = session.day.toLowerCase() === 'any';
+                        return (
+                          <button
+                            key={session.session}
+                            type="button"
+                            onClick={() => {
+                              handleSessionSelect(isAnyDay ? session.session : session.day);
+                            }}
+                            className={cn(
+                              'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
+                              'hover:bg-accent hover:text-accent-foreground',
+                              (selectedSession === session.session || selectedSession === session.day) && 'bg-accent/50'
+                            )}
+                          >
+                            <Check
+                              className={cn(
+                                'mr-2 h-4 w-4',
+                                selectedSession === session.session || selectedSession === session.day ? 'opacity-100' : 'opacity-0'
+                              )}
+                            />
+                            {isAnyDay ? `${session.session}` : `${session.day}`}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
+
+          <Separator className="my-2" />
+
+          {/* Form */}
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+            {/* Smart Suggestions */}
+            {suggestions.nextExercise && (
+              <Card className="bg-gradient-to-r from-primary/10 to-primary/5 border-primary/20">
+                <CardContent className="px-2">
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-1">
+                      <Flame className="h-4 w-4 text-orange-500" />
+                      <span className="font-semibold text-sm">
+                        Suggestion{' '}
+                        <span className="font-normal text-xs">
+                          ({suggestionIndex + 1}/{allSuggestions.length})
+                        </span>
+                      </span>
+                    </div>
+                    <Badge variant={suggestions.isCompletingCurrentExercise ? 'default' : 'outline'} className="shrink-0 text-xs">
+                      {suggestions.completedSeries}/{suggestions.totalSeries} série{`${suggestions.totalSeries > 1 ? 's' : ''}`}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1 justify-between">
+                        <p className="font-medium text-sm overflow-ellipsis line-clamp-1">{suggestions.nextExercise}</p>
+                        <div className="flex gap-1">
+                          {suggestions.suggestedVariants.map((suggestedVariant) => (
+                            <Badge variant="secondary" className="shrink-0 text-xs">
+                              {suggestedVariant}
+                            </Badge>
+                          ))}
+                          {suggestions.suggestedExoVariant && (
+                            <Badge variant="secondary" className="shrink-0 text-xs">
+                              {suggestions.suggestedExoVariant}
+                            </Badge>
+                          )}
+
+                          <Badge variant="outline" className="shrink-0 text-xs">
+                            {suggestions.suggestedEquipment}
+                          </Badge>
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground mb-1">
+                        <BicepsFlexedIcon className="inline h-4 w-4 mr-1" />
+                        {suggestions.blocName && suggestions.blocName.length > 0 ? `Bloc: ${suggestions.blocName} - ` : ''}{' '}
+                        {`${suggestions.totalSeries} séries • ${suggestions.suggestedReps} ${suggestions.exercise?.repType === 'time' ? (suggestions.exercise?.repTypeUnit === 'minute' ? "'" : "''") : 'reps'}`}
+                      </p>
+
+                      <p className="text-xs text-muted-foreground flex gap-1 items-center">
+                        {(suggestions.suggestedCharge ?? 0) > 0 ? (
+                          <>
+                            <DumbbellIcon className="inline h-4 w-4 mr-1" /> {suggestions.suggestedCharge} kg
+                          </>
+                        ) : (
+                          <>
+                            <PersonStandingIcon className="inline h-4 w-4 mr-1" /> Poids du corps
+                          </>
+                        )}
+                      </p>
+
+                      {suggestions.exercise?.restSecondsRange && (
+                        <p className="text-xs text-muted-foreground flex gap-1 items-center mt-1">
+                          <Bed className="inline h-4 w-4 mr-1" />
+                          {formatRestSecondsRange(suggestions.exercise.restSecondsRange)}
+                        </p>
                       )}
 
-                      <Badge variant="outline" className="shrink-0 text-xs">
-                        {suggestions.suggestedEquipment}
-                      </Badge>
+                      <p className="text-xs text-primary/80 italic mt-1 flex gap-1 items-center min-h-4">
+                        {suggestions.exerciseDetails?.notes && (
+                          <>
+                            <Lightbulb className="inline h-4 w-4 mr-1 shrink-0" />
+                            {suggestions.exerciseDetails?.notes}
+                          </>
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-2 ml-3">
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          const exerciseName = suggestions.nextExercise;
+                          if (!exerciseName) return;
+
+                          reset((currentValues) => ({
+                            ...currentValues,
+                            exerciseName,
+                            equipment: suggestions.suggestedEquipment,
+                            variants: suggestions.suggestedVariants,
+                            exoVariant: suggestions.suggestedExoVariant,
+                            reps: suggestions.suggestedReps ?? currentValues.reps,
+                            weight: suggestions.suggestedCharge ?? currentValues.weight,
+                          }));
+                        }}
+                        className="text-sm"
+                      >
+                        <Zap className="mr-1 h-4 w-4" />
+                        Utiliser
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={handleSkipSuggestion}
+                        variant="secondary"
+                        className="text-sm"
+                        disabled={!allSuggestions || allSuggestions.length <= 1}
+                      >
+                        <SkipForward className="mr-1 h-4 w-4" />
+                        Skip
+                      </Button>
                     </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mb-1">
-                    <BicepsFlexedIcon className="inline h-4 w-4 mr-1" />
-                    {suggestions.blocName && suggestions.blocName.length > 0 ? `Bloc: ${suggestions.blocName} - ` : ''}{' '}
-                    {`${suggestions.totalSeries} séries • ${suggestions.suggestedReps} ${suggestions.exercise?.repType === 'time' ? (suggestions.exercise?.repTypeUnit === 'minute' ? "'" : "''") : 'reps'}`}
-                  </p>
+                </CardContent>
+              </Card>
+            )}
 
-                  <p className="text-xs text-muted-foreground flex gap-1 items-center">
-                    {(suggestions.suggestedCharge ?? 0) > 0 ? (
-                      <>
-                        <DumbbellIcon className="inline h-4 w-4 mr-1" /> {suggestions.suggestedCharge} kg
-                      </>
-                    ) : (
-                      <>
-                        <PersonStandingIcon className="inline h-4 w-4 mr-1" /> Poids du corps
-                      </>
-                    )}
-                  </p>
-
-                  {suggestions.exercise?.restSecondsRange && (
-                    <p className="text-xs text-muted-foreground flex gap-1 items-center mt-1">
-                      <Bed className="inline h-4 w-4 mr-1" />
-                      {formatRestSecondsRange(suggestions.exercise.restSecondsRange)}
-                    </p>
-                  )}
-
-                  <p className="text-xs text-primary/80 italic mt-1 flex gap-1 items-center min-h-4">
-                    {suggestions.exerciseDetails?.notes && (
-                      <>
-                        <Lightbulb className="inline h-4 w-4 mr-1 shrink-0" />
-                        {suggestions.exerciseDetails?.notes}
-                      </>
-                    )}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-2 ml-3">
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      const exerciseName = suggestions.nextExercise;
-                      if (!exerciseName) return;
-
-                      reset((currentValues) => ({
-                        ...currentValues,
-                        exerciseName,
-                        equipment: suggestions.suggestedEquipment,
-                        variants: suggestions.suggestedVariants,
-                        exoVariant: suggestions.suggestedExoVariant,
-                        reps: suggestions.suggestedReps ?? currentValues.reps,
-                        weight: suggestions.suggestedCharge ?? currentValues.weight,
-                      }));
-                    }}
-                    className="text-sm"
-                  >
-                    <Zap className="mr-1 h-4 w-4" />
-                    Utiliser
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={handleSkipSuggestion}
-                    variant="secondary"
-                    className="text-sm"
-                    disabled={!allSuggestions || allSuggestions.length <= 1}
-                  >
-                    <SkipForward className="mr-1 h-4 w-4" />
-                    Skip
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Exercise Select */}
-        <div className="space-y-2">
-          {/* Exercise Favorites - Subtle suggestions */}
-          {mostPracticedExercises.length > 0 && (
-            <div className="flex gap-1 flex-wrap items-center justify-between overflow-y-auto h-16">
-              {mostPracticedExercises.map((exerciseName) => (
-                <button
-                  key={exerciseName}
-                  type="button"
-                  onClick={() => handleExerciseSelect(exerciseName)}
-                  className={cn(
-                    'px-1 py-1.5 rounded-md text-xs font-medium transition-all duration-200',
-                    'border border-border/40 bg-muted/30 hover:bg-muted/60 hover:border-border/60',
-                    'text-muted-foreground hover:text-foreground',
-                    selectedExercise === exerciseName && 'bg-primary/10 border-primary/30 text-primary'
-                  )}
-                >
-                  <span className="text-ellipsis overflow-hidden max-w-[6rem] block truncate">{exerciseName}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* <Label htmlFor="exercise">Exercise</Label> */}
-          <Popover open={exerciseOpen} onOpenChange={setExerciseOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                aria-expanded={exerciseOpen}
-                className={cn('w-full justify-between ', !selectedExercise && 'text-muted-foreground')}
-              >
-                {selectedExercise || 'Select exercise...'}
-                <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="start">
-              <div className="flex items-center border-b border-border px-3">
-                <Search className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                <Input
-                  placeholder="Search exercises..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="border-0 focus-visible:ring-0 h-11"
-                />
-              </div>
-              <div className="max-h-[300px] overflow-y-auto p-1">
-                {filteredExercises.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">No exercise found.</p>
-                ) : (
-                  filteredExercises.map((exercise) => (
+            {/* Exercise Select */}
+            <div className="space-y-2">
+              {/* Exercise Favorites - Subtle suggestions */}
+              {mostPracticedExercises.length > 0 && (
+                <div className="flex gap-1 flex-wrap items-center justify-between overflow-y-auto h-16">
+                  {mostPracticedExercises.map((exerciseName) => (
                     <button
-                      key={exercise.name}
+                      key={exerciseName}
                       type="button"
-                      onClick={() => {
-                        handleExerciseSelect(exercise.name);
-                        setExerciseOpen(false);
-                        setSearchQuery('');
-                      }}
+                      onClick={() => handleExerciseSelect(exerciseName)}
                       className={cn(
-                        'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
-                        'hover:bg-accent hover:text-accent-foreground',
-                        selectedExercise === exercise.name && 'bg-accent/50'
+                        'px-1 py-1.5 rounded-md text-xs font-medium transition-all duration-200',
+                        'border border-border/40 bg-muted/30 hover:bg-muted/60 hover:border-border/60',
+                        'text-muted-foreground hover:text-foreground',
+                        selectedExercise === exerciseName && 'bg-primary/10 border-primary/30 text-primary'
                       )}
                     >
-                      <Check className={cn('mr-2 h-4 w-4', selectedExercise === exercise.name ? 'opacity-100' : 'opacity-0')} />
-                      {exercise.favorite && <Star className="mr-2 h-4 w-4 fill-yellow-500 text-yellow-500" />}
-                      {exercise.name}
+                      <span className="text-ellipsis overflow-hidden max-w-[6rem] block truncate">{exerciseName}</span>
                     </button>
-                  ))
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
-
-          {errors.exerciseName && <p className="text-sm text-destructive">{errors.exerciseName.message}</p>}
-        </div>
-
-        {note && (
-          <>
-            {/* <Separator className="" /> */}
-            <div className="flex items-center gap-2 mb-2">
-              <NotebookIcon className="h-5 w-5 text-primary shrink-0" />
-              <span className="text-sm text-muted-foreground" dangerouslySetInnerHTML={{ __html: note.note.replace(/\n/g, '<br>') }} />
-            </div>
-          </>
-        )}
-
-        <Separator className="" />
-
-        {/* Warmup Protocol + Target + Best perf */}
-        <div className="bg-muted/30 rounded-lg p-2 border border-border/50 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-0.5 flex-wrap">
-            <div className="flex items-center gap-0.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => {
-                  setValue('weight', roundToNearest5(targetWeight));
-                  setValue('reps', targetReps);
-                }}
-              >
-                <TargetIcon className="h-5 w-5 text-green-600" />
-              </button>
-              <Input
-                type="number"
-                placeholder="target"
-                step={0.5}
-                value={targetWeight}
-                onChange={(e) => setTargetWeight(parseFloat(e.target.value) || 0)}
-                className="h-6 w-10 text-xs text-center border-border/50 cursor-pointer hover:bg-accent/50 transition-colors"
-              />
-              <span className="text-xs font-bold text-muted-foreground">kg</span>
-              <span className="text-xs text-muted-foreground">×</span>
-              <Input
-                type="number"
-                placeholder="reps"
-                min={1}
-                value={targetReps || ''}
-                onChange={(e) => setTargetReps(parseInt(e.target.value, 10) || 0)}
-                className="h-6 w-9 text-xs text-center border-border/50 cursor-pointer hover:bg-accent/50 transition-colors"
-              />
-              {/* <span className="text-xs text-muted-foreground">reps</span> */}
-            </div>
-            <div className="flex items-center gap-1 flex-wrap">
-              {bestPerfRepsWeight != null && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setValue('weight', bestPerfRepsWeight.weight);
-                    setTargetWeight(bestPerfRepsWeight.weight);
-                    setValue('reps', bestPerfRepsWeight.reps);
-                    setTargetReps(bestPerfRepsWeight.reps);
-                  }}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 hover:border-primary/40 transition-colors cursor-pointer"
-                >
-                  <Trophy className="h-4 w-4" />
-                  {formatReps(bestPerfRepsWeight.reps, selectedExercise)} × {formatWeight(bestPerfRepsWeight.weight, selectedExercise)}
-                </button>
+                  ))}
+                </div>
               )}
-              {/* {best1RM != null && (
+
+              {/* <Label htmlFor="exercise">Exercise</Label> */}
+              <Popover open={exerciseOpen} onOpenChange={setExerciseOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={exerciseOpen}
+                    className={cn('w-full justify-between ', !selectedExercise && 'text-muted-foreground')}
+                  >
+                    {selectedExercise || 'Select exercise...'}
+                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="start">
+                  <div className="flex items-center border-b border-border px-3">
+                    <Search className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                    <Input
+                      placeholder="Search exercises..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="border-0 focus-visible:ring-0 h-11"
+                    />
+                  </div>
+                  <div className="max-h-[300px] overflow-y-auto p-1">
+                    {filteredExercises.length === 0 ? (
+                      <p className="py-6 text-center text-sm text-muted-foreground">No exercise found.</p>
+                    ) : (
+                      filteredExercises.map((exercise) => (
+                        <button
+                          key={exercise.name}
+                          type="button"
+                          onClick={() => {
+                            handleExerciseSelect(exercise.name);
+                            setExerciseOpen(false);
+                            setSearchQuery('');
+                          }}
+                          className={cn(
+                            'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
+                            'hover:bg-accent hover:text-accent-foreground',
+                            selectedExercise === exercise.name && 'bg-accent/50'
+                          )}
+                        >
+                          <Check className={cn('mr-2 h-4 w-4', selectedExercise === exercise.name ? 'opacity-100' : 'opacity-0')} />
+                          {exercise.favorite && <Star className="mr-2 h-4 w-4 fill-yellow-500 text-yellow-500" />}
+                          {exercise.name}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              {errors.exerciseName && <p className="text-sm text-destructive">{errors.exerciseName.message}</p>}
+            </div>
+
+            {note && (
+              <>
+                {/* <Separator className="" /> */}
+                <div className="flex items-center gap-2 mb-2">
+                  <NotebookIcon className="h-5 w-5 text-primary shrink-0" />
+                  <span className="text-sm text-muted-foreground" dangerouslySetInnerHTML={{ __html: note.note.replace(/\n/g, '<br>') }} />
+                </div>
+              </>
+            )}
+
+            <Separator className="" />
+
+            {/* Warmup Protocol + Target + Best perf */}
+            <div className="bg-muted/30 rounded-lg p-2 border border-border/50 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-0.5 flex-wrap">
+                <div className="flex items-center gap-0.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValue('weight', roundToNearest5(targetWeight));
+                      setValue('reps', targetReps);
+                    }}
+                  >
+                    <TargetIcon className="h-5 w-5 text-green-600" />
+                  </button>
+                  <Input
+                    type="number"
+                    placeholder="target"
+                    step={0.5}
+                    value={targetWeight}
+                    onChange={(e) => setTargetWeight(parseFloat(e.target.value) || 0)}
+                    className="h-6 w-10 text-xs text-center border-border/50 cursor-pointer hover:bg-accent/50 transition-colors"
+                  />
+                  <span className="text-xs font-bold text-muted-foreground">kg</span>
+                  <span className="text-xs text-muted-foreground">×</span>
+                  <Input
+                    type="number"
+                    placeholder="reps"
+                    min={1}
+                    value={targetReps || ''}
+                    onChange={(e) => setTargetReps(parseInt(e.target.value, 10) || 0)}
+                    className="h-6 w-9 text-xs text-center border-border/50 cursor-pointer hover:bg-accent/50 transition-colors"
+                  />
+                  {/* <span className="text-xs text-muted-foreground">reps</span> */}
+                </div>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {bestPerfRepsWeight != null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setValue('weight', bestPerfRepsWeight.weight);
+                        setTargetWeight(bestPerfRepsWeight.weight);
+                        setValue('reps', bestPerfRepsWeight.reps);
+                        setTargetReps(bestPerfRepsWeight.reps);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 hover:border-primary/40 transition-colors cursor-pointer"
+                    >
+                      <Trophy className="h-4 w-4" />
+                      {formatReps(bestPerfRepsWeight.reps, selectedExercise)} × {formatWeight(bestPerfRepsWeight.weight, selectedExercise)}
+                    </button>
+                  )}
+                  {/* {best1RM != null && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1280,151 +1359,151 @@ export function LogView() {
                   1RM: {best1RM}kg
                 </button>
               )} */}
-              {selectedExerciseData?.restSecondsRange && (
-                <div className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-sky-500/10 text-sky-700 border border-sky-500/20">
-                  <Bed className="h-4 w-4" />
-                  {formatRestSecondsRange(selectedExerciseData.restSecondsRange)}
+                  {selectedExerciseData?.restSecondsRange && (
+                    <div className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-sky-500/10 text-sky-700 border border-sky-500/20">
+                      <Bed className="h-4 w-4" />
+                      {formatRestSecondsRange(selectedExerciseData.restSecondsRange)}
+                    </div>
+                  )}
+                </div>
+              </div>
+              {selectedExerciseData?.warmupProtocol && (
+                <div className="flex gap-1 flex-wrap items-center justify-center">
+                  <Flame className="h-3 w-3 text-orange-500" />
+                  <span className="text-xs text-muted-foreground">Warmup</span>
+                  {selectedExerciseData.warmupProtocol.map((warmupSet, index) => {
+                    const calculatedWeight =
+                      warmupSet.weightUnit === '%' && targetWeight
+                        ? roundToNearest5(targetWeight * (parseFloat(warmupSet.weight) / 100))
+                        : roundToNearest5(parseFloat(warmupSet.weight));
+
+                    return (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() => {
+                          setValue('weight', calculatedWeight);
+                          setValue('reps', warmupSet.reps);
+                        }}
+                        className="flex items-center gap-1 px-2 py-1 rounded text-xs bg-background border border-border/50 hover:border-primary/50 hover:bg-primary/5 transition-colors"
+                      >
+                        <span className="font-medium">
+                          {warmupSet.weightUnit === '%' && targetWeight
+                            ? `${calculatedWeight}kg`
+                            : warmupSet.weightUnit === '%'
+                              ? `${warmupSet.weight}%`
+                              : `${warmupSet.weight}kg`}
+                        </span>
+                        <span className="text-muted-foreground">×{warmupSet.reps}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
-          </div>
-          {selectedExerciseData?.warmupProtocol && (
-            <div className="flex gap-1 flex-wrap items-center justify-center">
-              <Flame className="h-3 w-3 text-orange-500" />
-              <span className="text-xs text-muted-foreground">Warmup</span>
-              {selectedExerciseData.warmupProtocol.map((warmupSet, index) => {
-                const calculatedWeight =
-                  warmupSet.weightUnit === '%' && targetWeight
-                    ? roundToNearest5(targetWeight * (parseFloat(warmupSet.weight) / 100))
-                    : roundToNearest5(parseFloat(warmupSet.weight));
 
-                return (
-                  <button
-                    key={index}
-                    type="button"
-                    onClick={() => {
-                      setValue('weight', calculatedWeight);
-                      setValue('reps', warmupSet.reps);
-                    }}
-                    className="flex items-center gap-1 px-2 py-1 rounded text-xs bg-background border border-border/50 hover:border-primary/50 hover:bg-primary/5 transition-colors"
-                  >
-                    <span className="font-medium">
-                      {warmupSet.weightUnit === '%' && targetWeight
-                        ? `${calculatedWeight}kg`
-                        : warmupSet.weightUnit === '%'
-                          ? `${warmupSet.weight}%`
-                          : `${warmupSet.weight}kg`}
-                    </span>
-                    <span className="text-muted-foreground">×{warmupSet.reps}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+            {/* Equipment + Variant + Weight + Reps Row */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="weight" className="text-sm text-muted-foreground">
+                  Weight (kg)
+                </Label>
+                <Input
+                  id="weight"
+                  type="number"
+                  step={0.5}
+                  inputMode="decimal"
+                  placeholder="0"
+                  className="h-10 text-lg font-semibold text-center"
+                  {...register('weight', { valueAsNumber: true })}
+                />
+                {errors.weight && <p className="text-sm text-destructive">{errors.weight.message}</p>}
+              </div>
 
-        {/* Equipment + Variant + Weight + Reps Row */}
-        <div className="grid grid-cols-3 gap-2">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="weight" className="text-sm text-muted-foreground">
-              Weight (kg)
-            </Label>
-            <Input
-              id="weight"
-              type="number"
-              step={0.5}
-              inputMode="decimal"
-              placeholder="0"
-              className="h-10 text-lg font-semibold text-center"
-              {...register('weight', { valueAsNumber: true })}
-            />
-            {errors.weight && <p className="text-sm text-destructive">{errors.weight.message}</p>}
-          </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="reps" className="text-sm text-muted-foreground">
+                  {selectedExerciseData?.repType === 'time'
+                    ? `Temps (${selectedExerciseData?.repTypeUnit === 'minute' ? 'minutes' : 'secondes'})`
+                    : 'Reps'}
+                </Label>
+                <Input
+                  id="reps"
+                  type="number"
+                  inputMode="numeric"
+                  placeholder="0"
+                  className="h-10 text-lg font-semibold text-center"
+                  {...register('reps', { valueAsNumber: true })}
+                />
+                {errors.reps && <p className="text-sm text-destructive">{errors.reps.message}</p>}
+              </div>
 
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="reps" className="text-sm text-muted-foreground">
-              {selectedExerciseData?.repType === 'time'
-                ? `Temps (${selectedExerciseData?.repTypeUnit === 'minute' ? 'minutes' : 'secondes'})`
-                : 'Reps'}
-            </Label>
-            <Input
-              id="reps"
-              type="number"
-              inputMode="numeric"
-              placeholder="0"
-              className="h-10 text-lg font-semibold text-center"
-              {...register('reps', { valueAsNumber: true })}
-            />
-            {errors.reps && <p className="text-sm text-destructive">{errors.reps.message}</p>}
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="equipment" className="text-sm text-muted-foreground">
-              Équipement
-            </Label>
-            <input type="hidden" {...register('equipment')} />
-            <Popover open={equipmentOpen} onOpenChange={setEquipmentOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  id="equipment"
-                  type="button"
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={equipmentOpen}
-                  className="h-10 w-full justify-between px-2 text-sm font-semibold"
-                >
-                  <span className="truncate">{selectedEquipment || 'Select...'}</span>
-                  <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="end">
-                <div className="max-h-[300px] overflow-y-auto p-1">
-                  {WORKOUT_EQUIPMENT.map((equipment) => (
-                    <button
-                      key={equipment}
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="equipment" className="text-sm text-muted-foreground">
+                  Équipement
+                </Label>
+                <input type="hidden" {...register('equipment')} />
+                <Popover open={equipmentOpen} onOpenChange={setEquipmentOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      id="equipment"
                       type="button"
-                      onClick={() => {
-                        setValue('equipment', equipment, { shouldDirty: true, shouldValidate: true });
-                        setEquipmentOpen(false);
-                      }}
-                      className={cn(
-                        'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
-                        'hover:bg-accent hover:text-accent-foreground',
-                        selectedEquipment === equipment && 'bg-accent/50'
-                      )}
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={equipmentOpen}
+                      className="h-10 w-full justify-between px-2 text-sm font-semibold"
                     >
-                      <Check className={cn('mr-2 h-4 w-4', selectedEquipment === equipment ? 'opacity-100' : 'opacity-0')} />
-                      {equipment}
-                    </button>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
-            {errors.equipment && <p className="text-sm text-destructive">{errors.equipment.message}</p>}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="variant" className="text-sm text-muted-foreground">
-              Variantes
-            </Label>
-            <input type="hidden" {...register('variants')} />
-            <Popover open={variantOpen} onOpenChange={setVariantOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  id="variant"
-                  type="button"
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={variantOpen}
-                  className="h-10 w-full justify-between px-2 text-sm font-semibold"
-                >
-                  <span className="truncate">{selectedVariants.length > 0 ? selectedVariants.join(',') : 'Aucune'}</span>
-                  <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[300px] p-0" align="start">
-                {/* <div className="p-2 border-b">
+                      <span className="truncate">{selectedEquipment || 'Select...'}</span>
+                      <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="end">
+                    <div className="max-h-[300px] overflow-y-auto p-1">
+                      {WORKOUT_EQUIPMENT.map((equipment) => (
+                        <button
+                          key={equipment}
+                          type="button"
+                          onClick={() => {
+                            setValue('equipment', equipment, { shouldDirty: true, shouldValidate: true });
+                            setEquipmentOpen(false);
+                          }}
+                          className={cn(
+                            'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
+                            'hover:bg-accent hover:text-accent-foreground',
+                            selectedEquipment === equipment && 'bg-accent/50'
+                          )}
+                        >
+                          <Check className={cn('mr-2 h-4 w-4', selectedEquipment === equipment ? 'opacity-100' : 'opacity-0')} />
+                          {equipment}
+                        </button>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                {errors.equipment && <p className="text-sm text-destructive">{errors.equipment.message}</p>}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="variant" className="text-sm text-muted-foreground">
+                  Variantes
+                </Label>
+                <input type="hidden" {...register('variants')} />
+                <Popover open={variantOpen} onOpenChange={setVariantOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      id="variant"
+                      type="button"
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={variantOpen}
+                      className="h-10 w-full justify-between px-2 text-sm font-semibold"
+                    >
+                      <span className="truncate">{selectedVariants.length > 0 ? selectedVariants.join(',') : 'Aucune'}</span>
+                      <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[300px] p-0" align="start">
+                    {/* <div className="p-2 border-b">
                   <Input
                     placeholder="Rechercher une variante..."
                     value={searchQuery}
@@ -1432,139 +1511,141 @@ export function LogView() {
                     className="h-8"
                   />
                 </div> */}
-                <div className="max-h-[300px] overflow-y-auto p-1">
-                  {WORKOUT_VARIANTS.map((variant) => {
-                    const isSelected = selectedVariants.includes(variant);
+                    <div className="max-h-[300px] overflow-y-auto p-1">
+                      {WORKOUT_VARIANTS.map((variant) => {
+                        const isSelected = selectedVariants.includes(variant);
 
-                    return (
-                      <button
-                        key={variant}
+                        return (
+                          <button
+                            key={variant}
+                            type="button"
+                            onClick={() => {
+                              const newValue = isSelected ? selectedVariants.filter((item) => item !== variant) : [...selectedVariants, variant];
+
+                              setValue('variants', newValue, {
+                                shouldDirty: true,
+                                shouldValidate: true,
+                              });
+                            }}
+                            className={cn(
+                              'relative flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm outline-none transition-colors',
+                              'hover:bg-accent hover:text-accent-foreground',
+                              isSelected && 'bg-accent/50'
+                            )}
+                          >
+                            <div className={cn('flex h-4 w-4 items-center justify-center rounded border', isSelected && 'border-primary bg-primary')}>
+                              {isSelected && <Check className="h-3 w-3 text-primary-foreground" />}
+                            </div>
+
+                            <span className="flex-1 text-left">{variant}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                {errors.variants && <p className="text-sm text-destructive">{errors.variants.message}</p>}
+              </div>
+
+              {selectedExerciseData?.exoVariants?.length ? (
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="exoVariant" className="text-sm text-muted-foreground">
+                    Variation exercice
+                  </Label>
+                  <input type="hidden" {...register('exoVariant', { required: false })} />
+                  <Popover open={exoVariantOpen} onOpenChange={setExoVariantOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        id="exoVariant"
                         type="button"
-                        onClick={() => {
-                          const newValue = isSelected ? selectedVariants.filter((item) => item !== variant) : [...selectedVariants, variant];
-
-                          setValue('variants', newValue, {
-                            shouldDirty: true,
-                            shouldValidate: true,
-                          });
-                        }}
-                        className={cn(
-                          'relative flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm outline-none transition-colors',
-                          'hover:bg-accent hover:text-accent-foreground',
-                          isSelected && 'bg-accent/50'
-                        )}
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={exoVariantOpen}
+                        className="h-10 w-full justify-between px-2 text-sm font-semibold"
                       >
-                        <div className={cn('flex h-4 w-4 items-center justify-center rounded border', isSelected && 'border-primary bg-primary')}>
-                          {isSelected && <Check className="h-3 w-3 text-primary-foreground" />}
-                        </div>
-
-                        <span className="flex-1 text-left">{variant}</span>
-                      </button>
-                    );
-                  })}
+                        <span className="truncate">{selectedExoVariant || 'Aucune'}</span>
+                        <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="end">
+                      <div className="max-h-[300px] overflow-y-auto p-1">
+                        {[undefined, ...selectedExerciseData.exoVariants].map((exoVariant) => (
+                          <button
+                            key={exoVariant || '__none__'}
+                            type="button"
+                            onClick={() => {
+                              setValue('exoVariant', exoVariant, { shouldDirty: true, shouldValidate: true });
+                              setExoVariantOpen(false);
+                            }}
+                            className={cn(
+                              'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
+                              'hover:bg-accent hover:text-accent-foreground',
+                              selectedExoVariant === exoVariant && 'bg-accent/50'
+                            )}
+                          >
+                            <Check className={cn('mr-2 h-4 w-4', selectedExoVariant === exoVariant ? 'opacity-100' : 'opacity-0')} />
+                            {exoVariant || 'Aucune'}
+                          </button>
+                        ))}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                  {errors.exoVariant && <p className="text-sm text-destructive">{errors.exoVariant.message}</p>}
                 </div>
-              </PopoverContent>
-            </Popover>
-            {errors.variants && <p className="text-sm text-destructive">{errors.variants.message}</p>}
-          </div>
+              ) : null}
+            </div>
 
-          {selectedExerciseData?.exoVariants?.length ? (
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="exoVariant" className="text-sm text-muted-foreground">
-                Variation exercice
-              </Label>
-              <input type="hidden" {...register('exoVariant', { required: false })} />
-              <Popover open={exoVariantOpen} onOpenChange={setExoVariantOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    id="exoVariant"
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={exoVariantOpen}
-                    className="h-10 w-full justify-between px-2 text-sm font-semibold"
-                  >
-                    <span className="truncate">{selectedExoVariant || 'Aucune'}</span>
-                    <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="end">
-                  <div className="max-h-[300px] overflow-y-auto p-1">
-                    {[undefined, ...selectedExerciseData.exoVariants].map((exoVariant) => (
-                      <button
-                        key={exoVariant || '__none__'}
-                        type="button"
-                        onClick={() => {
-                          setValue('exoVariant', exoVariant, { shouldDirty: true, shouldValidate: true });
-                          setExoVariantOpen(false);
-                        }}
-                        className={cn(
-                          'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
-                          'hover:bg-accent hover:text-accent-foreground',
-                          selectedExoVariant === exoVariant && 'bg-accent/50'
-                        )}
-                      >
-                        <Check className={cn('mr-2 h-4 w-4', selectedExoVariant === exoVariant ? 'opacity-100' : 'opacity-0')} />
-                        {exoVariant || 'Aucune'}
-                      </button>
-                    ))}
+            {/* Quick Add Button */}
+            <Button
+              type="submit"
+              size="lg"
+              className="group relative h-auto min-h-14 w-full overflow-hidden rounded-lg border border-primary/25 bg-primary px-3 py-2.5 text-left shadow-sm transition-all hover:bg-primary/95 hover:shadow-md"
+              disabled={isSubmitting}
+            >
+              <div className="relative flex w-full items-center gap-2.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary-foreground/15 text-primary-foreground">
+                  <Plus className="h-5 w-5" />
+                </div>
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold leading-tight text-primary-foreground">
+                      {isSubmitting ? 'Ajout...' : selectedExercise || 'Exercice'}
+                    </div>
+                    {selectedVariants.length > 0 && (
+                      <div className="mt-0.5 truncate text-xs text-primary-foreground/75">{selectedVariants.join(',')}</div>
+                    )}
+                    {selectedExoVariant && <div className="mt-0.5 truncate text-xs text-primary-foreground/75">{selectedExoVariant}</div>}
+                    <div className="mt-0.5 truncate text-xs text-primary-foreground/75">{selectedEquipment}</div>
                   </div>
-                </PopoverContent>
-              </Popover>
-              {errors.exoVariant && <p className="text-sm text-destructive">{errors.exoVariant.message}</p>}
-            </div>
-          ) : null}
-        </div>
-
-        {/* Quick Add Button */}
-        <Button
-          type="submit"
-          size="lg"
-          className="group relative h-auto min-h-14 w-full overflow-hidden rounded-lg border border-primary/25 bg-primary px-3 py-2.5 text-left shadow-sm transition-all hover:bg-primary/95 hover:shadow-md"
-          disabled={isSubmitting}
-        >
-          <div className="relative flex w-full items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary-foreground/15 text-primary-foreground">
-              <Plus className="h-5 w-5" />
-            </div>
-            <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="truncate text-sm font-semibold leading-tight text-primary-foreground">
-                  {isSubmitting ? 'Ajout...' : selectedExercise || 'Exercice'}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-primary-foreground/15 p-1.5 text-xs font-semibold text-primary-foreground">
+                      {isSetPreviewBodyweight ? (
+                        <PersonStandingIcon className="h-3.5 w-3.5" />
+                      ) : (
+                        <>
+                          <DumbbellIcon className="h-3.5 w-3.5" />
+                          {formatWeight(setPreviewWeight, selectedExercise)}
+                        </>
+                      )}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-primary-foreground/15 p-1.5 text-xs font-semibold text-primary-foreground">
+                      {selectedExerciseData?.repType === 'time' ? <Timer className="h-3.5 w-3.5" /> : <BicepsFlexedIcon className="h-3.5 w-3.5" />}
+                      {setPreviewReps || 0} {setPreviewRepsLabel(setPreviewReps || 0)}
+                    </span>
+                  </div>
                 </div>
-                {selectedVariants.length > 0 && (
-                  <div className="mt-0.5 truncate text-xs text-primary-foreground/75">{selectedVariants.join(',')}</div>
-                )}
-                {selectedExoVariant && <div className="mt-0.5 truncate text-xs text-primary-foreground/75">{selectedExoVariant}</div>}
-                <div className="mt-0.5 truncate text-xs text-primary-foreground/75">{selectedEquipment}</div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-md bg-primary-foreground/15 p-1.5 text-xs font-semibold text-primary-foreground">
-                  {isSetPreviewBodyweight ? (
-                    <PersonStandingIcon className="h-3.5 w-3.5" />
-                  ) : (
-                    <>
-                      <DumbbellIcon className="h-3.5 w-3.5" />
-                      {formatWeight(setPreviewWeight, selectedExercise)}
-                    </>
-                  )}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-md bg-primary-foreground/15 p-1.5 text-xs font-semibold text-primary-foreground">
-                  {selectedExerciseData?.repType === 'time' ? <Timer className="h-3.5 w-3.5" /> : <BicepsFlexedIcon className="h-3.5 w-3.5" />}
-                  {setPreviewReps || 0} {setPreviewRepsLabel(setPreviewReps || 0)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </Button>
-      </form>
+            </Button>
+          </form>
 
-      {selectedExerciseData?.description && (
-        <div className="relative mt-4 p-3 bg-muted rounded-lg border border-border space-y-2">
-          <LightbulbIcon className="absolute top-2 right-2 h-6 w-6 text-primary animate-pulse" />
-          <p className="font-medium text-primary text-base pr-8">{selectedExerciseData.description.title}</p>
-          <div className="text-sm" dangerouslySetInnerHTML={{ __html: selectedExerciseData.description.content }} />
-        </div>
+          {selectedExerciseData?.description && (
+            <div className="relative mt-4 p-3 bg-muted rounded-lg border border-border space-y-2">
+              <LightbulbIcon className="absolute top-2 right-2 h-6 w-6 text-primary animate-pulse" />
+              <p className="font-medium text-primary text-base pr-8">{selectedExerciseData.description.title}</p>
+              <div className="text-sm" dangerouslySetInnerHTML={{ __html: selectedExerciseData.description.content }} />
+            </div>
+          )}
+        </>
       )}
 
       <Separator className="my-3" />
@@ -1590,136 +1671,253 @@ export function LogView() {
               </div>
             </div>
 
-            {/* Affichage groupé par exercice */}
+            {/* Affichage groupé par exercice ou combo */}
             <div className="space-y-4">
-              {todaySessionGrouped.map((exerciseGroup, groupIndex) => (
-                <div key={`${exerciseGroup.exerciseName}_${groupIndex}`} className="relative">
-                  {/* Header de l'exercice */}
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/10 border border-primary/20">
-                      <span className="text-lg font-bold text-primary">{groupIndex + 1}</span>
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="flex gap-1 flex-col">
-                          <h3 className="font-semibold text-base">{exerciseGroup.exerciseName}</h3>
-                          <p className="text-xs text-muted-foreground">
-                            {exerciseGroup.totalSets} série
-                            {exerciseGroup.totalSets !== 1 ? 's' : ''} •{exerciseGroup.sets.reduce((total, set) => total + set.reps, 0)} reps au total
-                          </p>
+              {todaySessionGrouped.map((exerciseGroup, groupIndex) => {
+                if (exerciseGroup.type === 'combo') {
+                  const comboSets = exerciseGroup.sets;
+                  const comboTime = new Date(exerciseGroup.timestamp).toLocaleTimeString('fr-FR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+
+                  return (
+                    <div key={`combo_${exerciseGroup.comboId}_${groupIndex}`} className="relative">
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-500/10 border border-amber-500/30">
+                          <Zap className="h-5 w-5 text-amber-500 fill-current" />
                         </div>
-                        <div className="flex gap-1 flex-col">
-                          {exerciseGroup.variants.map((variant) => (
-                            <Badge variant="secondary" className="text-xs" key={variant}>
-                              {variant}
-                            </Badge>
-                          ))}
-                          {exerciseGroup.exoVariant && (
-                            <Badge variant="secondary" className="text-xs" key={exerciseGroup.exoVariant}>
-                              {exerciseGroup.exoVariant}
-                            </Badge>
-                          )}
-                          <Badge variant="outline" className="text-xs">
-                            {exerciseGroup.equipment}
-                          </Badge>
+                        <div className="flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <div className="flex gap-1 flex-col">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3 className="font-semibold text-base">{exerciseGroup.comboName || 'Combo'}</h3>
+                                <Badge variant="outline" className="text-xs bg-amber-500/10 text-amber-600 border-amber-500/20">
+                                  Combo ({comboSets.length} exos)
+                                </Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground truncate max-w-xs sm:max-w-md">
+                                {comboSets.map((s) => s.exerciseName).join(' ➔ ')}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-muted-foreground">{comboTime}</span>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() =>
+                                  setComboToDelete({
+                                    comboId: exerciseGroup.comboId,
+                                    name: exerciseGroup.comboName || 'Combo',
+                                    count: comboSets.length,
+                                  })
+                                }
+                                title="Supprimer tout le combo"
+                                className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-xs text-muted-foreground">
-                        {new Date(exerciseGroup.sets[0].timestamp).toLocaleTimeString('fr-FR', {
-                          hour: '2-digit',
-                          minute: '2-digit',
+
+                      <div className="grid grid-cols-1 gap-2 ml-13">
+                        {comboSets.map((set, stepIndex) => {
+                          const exo = EXERCISES.find((ex) => ex.name.toLowerCase() === set.exerciseName.toLowerCase());
+                          const isTimeType = exo?.repType === 'time';
+
+                          return (
+                            <div
+                              key={set.id}
+                              className="flex items-center justify-between p-2 rounded-lg border border-border/50 bg-card/60 transition-all hover:border-amber-500/30"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <div className="flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/15 text-xs font-bold text-amber-600">
+                                  {stepIndex + 1}
+                                </div>
+                                <div className="flex flex-col">
+                                  <span className="text-sm font-semibold">{set.exerciseName}</span>
+                                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
+                                    {set.variants?.map((v) => (
+                                      <Badge key={v} variant="secondary" className="text-[10px] h-4 px-1">
+                                        {v}
+                                      </Badge>
+                                    ))}
+                                    {set.exoVariant && (
+                                      <Badge key={set.exoVariant} variant="secondary" className="text-[10px] h-4 px-1">
+                                        {set.exoVariant}
+                                      </Badge>
+                                    )}
+                                    <Badge variant="outline" className="text-[10px] h-4 px-1">
+                                      {set.equipment}
+                                    </Badge>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-3">
+                                <div className="text-right">
+                                  <span className="text-sm font-semibold">{formatWeight(set.weight, set.exerciseName)}</span>
+                                  <span className="text-xs text-muted-foreground"> × </span>
+                                  <span className="text-sm font-semibold">{set.reps}</span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {isTimeType ? (exo?.repTypeUnit === 'minute' ? "'" : "''") : ' reps'}
+                                  </span>
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  onClick={() => setSetToDelete(set)}
+                                  disabled={deletingSetKey === set.id}
+                                  title="Supprimer cette série"
+                                  className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                >
+                                  {deletingSetKey === set.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                                </Button>
+                              </div>
+                            </div>
+                          );
                         })}
-                        {exerciseGroup.sets.length > 1 && (
-                          <span>
-                            {' '}
-                            -{' '}
-                            {new Date(exerciseGroup.sets[exerciseGroup.sets.length - 1].timestamp).toLocaleTimeString('fr-FR', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </span>
-                        )}
+                      </div>
+
+                      {groupIndex < todaySessionGrouped.length - 1 && <Separator className="mt-6" />}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div key={`${exerciseGroup.exerciseName}_${groupIndex}`} className="relative">
+                    {/* Header de l'exercice */}
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/10 border border-primary/20">
+                        <span className="text-lg font-bold text-primary">{groupIndex + 1}</span>
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="flex gap-1 flex-col">
+                            <h3 className="font-semibold text-base">{exerciseGroup.exerciseName}</h3>
+                            <p className="text-xs text-muted-foreground">
+                              {exerciseGroup.totalSets} série
+                              {exerciseGroup.totalSets !== 1 ? 's' : ''} •{exerciseGroup.sets.reduce((total, set) => total + set.reps, 0)} reps au
+                              total
+                            </p>
+                          </div>
+                          <div className="flex gap-1 flex-col">
+                            {exerciseGroup.variants.map((variant) => (
+                              <Badge variant="secondary" className="text-xs" key={variant}>
+                                {variant}
+                              </Badge>
+                            ))}
+                            {exerciseGroup.exoVariant && (
+                              <Badge variant="secondary" className="text-xs" key={exerciseGroup.exoVariant}>
+                                {exerciseGroup.exoVariant}
+                              </Badge>
+                            )}
+                            <Badge variant="outline" className="text-xs">
+                              {exerciseGroup.equipment}
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-xs text-muted-foreground">
+                          {new Date(exerciseGroup.sets[0].timestamp).toLocaleTimeString('fr-FR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                          {exerciseGroup.sets.length > 1 && (
+                            <span>
+                              {' '}
+                              -{' '}
+                              {new Date(exerciseGroup.sets[exerciseGroup.sets.length - 1].timestamp).toLocaleTimeString('fr-FR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-1 gap-2 ml-13">
-                    {exerciseGroup.sets.map((set, index) => (
-                      <ExerciseSetItem
-                        key={set.id}
-                        set={set}
-                        index={index}
-                        totalSets={exerciseGroup.totalSets}
-                        sets={exerciseGroup.sets}
-                        exerciseName={exerciseGroup.exerciseName}
-                        getBestSetComparison={getBestSetComparison}
-                        onRequestDelete={setSetToDelete}
-                        isDeleting={deletingSetKey === set.id}
-                      />
-                    ))}
-                  </div>
+                    <div className="grid grid-cols-1 gap-2 ml-13">
+                      {exerciseGroup.sets.map((set, index) => (
+                        <ExerciseSetItem
+                          key={set.id}
+                          set={set}
+                          index={index}
+                          totalSets={exerciseGroup.totalSets}
+                          sets={exerciseGroup.sets}
+                          exerciseName={exerciseGroup.exerciseName}
+                          getBestSetComparison={getBestSetComparison}
+                          onRequestDelete={setSetToDelete}
+                          isDeleting={deletingSetKey === set.id}
+                        />
+                      ))}
+                    </div>
 
-                  {/* Statistiques de l'exercice - Améliorées */}
-                  {(() => {
-                    const { todayBest, allTimeBest } = getBestSetComparison({
-                      exerciseName: exerciseGroup.exerciseName,
-                      variants: exerciseGroup.variants,
-                      equipment: exerciseGroup.equipment,
-                      exoVariant: exerciseGroup.exoVariant,
-                      todaySets: exerciseGroup.sets,
-                    });
+                    {/* Statistiques de l'exercice - Améliorées */}
+                    {(() => {
+                      const { todayBest, allTimeBest } = getBestSetComparison({
+                        exerciseName: exerciseGroup.exerciseName,
+                        variants: exerciseGroup.variants,
+                        equipment: exerciseGroup.equipment,
+                        exoVariant: exerciseGroup.exoVariant,
+                        todaySets: exerciseGroup.sets,
+                      });
 
-                    const totalReps = exerciseGroup.sets.reduce((total, set) => total + set.reps, 0);
+                      const totalReps = exerciseGroup.sets.reduce((total, set) => total + set.reps, 0);
 
-                    const todayScore = getSetScore(todayBest);
-                    const allTimeScore = getSetScore(allTimeBest);
+                      const todayScore = getSetScore(todayBest);
+                      const allTimeScore = getSetScore(allTimeBest);
 
-                    const isNewRecord = Boolean(todayBest) && todayScore >= allTimeScore;
+                      const isNewRecord = Boolean(todayBest) && todayScore >= allTimeScore;
 
-                    const exo = EXERCISES.find((ex) => ex.name.toLocaleLowerCase() === exerciseGroup.exerciseName.toLocaleLowerCase());
+                      const exo = EXERCISES.find((ex) => ex.name.toLocaleLowerCase() === exerciseGroup.exerciseName.toLocaleLowerCase());
 
-                    const formatSetPerformance = (set: WorkoutSet): string => {
-                      const unit = exo?.repType === 'time' ? (exo.repTypeUnit === 'minute' ? ' min' : ' sec') : ` rep${set.reps > 1 ? 's' : ''}`;
+                      const formatSetPerformance = (set: WorkoutSet): string => {
+                        const unit = exo?.repType === 'time' ? (exo.repTypeUnit === 'minute' ? ' min' : ' sec') : ` rep${set.reps > 1 ? 's' : ''}`;
 
-                      return `${formatWeight(set.weight, set.exerciseName)} × ${set.reps}${unit}`;
-                    };
+                        return `${formatWeight(set.weight, set.exerciseName)} × ${set.reps}${unit}`;
+                      };
 
-                    return (
-                      <div className="mt-3 ml-13 flex items-center gap-4 rounded-lg bg-muted/30 p-2 text-xs text-muted-foreground">
-                        <div className={`flex items-center gap-1 ${isNewRecord ? 'text-green-600 font-medium' : ''}`}>
-                          <Trophy className={`h-3 w-3 ${isNewRecord ? 'text-green-600' : ''}`} />
-                          <span>
-                            Today: {formatWeight(todayBest?.weight || 0, exerciseGroup.exerciseName)} × {todayBest?.reps || 0}
-                            {exo?.repTypeUnit === 'minute' ? "'" : "''"}
-                            {todayBest?.estimated1RM ? ` (~${todayBest.estimated1RM}kg)` : <></>}
-                            {isNewRecord && todayScore > 0 ? ' 🔥' : <></>}
-                          </span>
-                        </div>
-
-                        {allTimeBest && (
-                          <div className={`flex items-center gap-1 ${!isNewRecord ? 'text-amber-600 font-medium' : ''}`}>
-                            <Star className={`h-3 w-3 ${!isNewRecord ? 'text-amber-600' : ''}`} />
+                      return (
+                        <div className="mt-3 ml-13 flex items-center gap-4 rounded-lg bg-muted/30 p-2 text-xs text-muted-foreground">
+                          <div className={`flex items-center gap-1 ${isNewRecord ? 'text-green-600 font-medium' : ''}`}>
+                            <Trophy className={`h-3 w-3 ${isNewRecord ? 'text-green-600' : ''}`} />
                             <span>
-                              Best: {formatSetPerformance(allTimeBest)}
-                              {allTimeBest.estimated1RM ? ` (~${allTimeBest.estimated1RM}kg)` : null}
-                              {!isNewRecord ? ' 👑' : null}
+                              Today: {formatWeight(todayBest?.weight || 0, exerciseGroup.exerciseName)} × {todayBest?.reps || 0}
+                              {exo?.repTypeUnit === 'minute' ? "'" : "''"}
+                              {todayBest?.estimated1RM ? ` (~${todayBest.estimated1RM}kg)` : <></>}
+                              {isNewRecord && todayScore > 0 ? ' 🔥' : <></>}
                             </span>
                           </div>
-                        )}
-                        <div className="flex items-center gap-1">
-                          <BarChart3 className="h-3 w-3" />
-                          <span>{totalReps} reps total</span>
-                        </div>
-                      </div>
-                    );
-                  })()}
 
-                  {/* Separator entre les exercices */}
-                  {groupIndex < todaySessionGrouped.length - 1 && <Separator className="mt-6" />}
-                </div>
-              ))}
+                          {allTimeBest && (
+                            <div className={`flex items-center gap-1 ${!isNewRecord ? 'text-amber-600 font-medium' : ''}`}>
+                              <Star className={`h-3 w-3 ${!isNewRecord ? 'text-amber-600' : ''}`} />
+                              <span>
+                                Best: {formatSetPerformance(allTimeBest)}
+                                {allTimeBest.estimated1RM ? ` (~${allTimeBest.estimated1RM}kg)` : null}
+                                {!isNewRecord ? ' 👑' : null}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex items-center gap-1">
+                            <BarChart3 className="h-3 w-3" />
+                            <span>{totalReps} reps total</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Separator entre les exercices */}
+                    {groupIndex < todaySessionGrouped.length - 1 && <Separator className="mt-6" />}
+                  </div>
+                );
+              })}
             </div>
 
             <Separator className="my-3" />

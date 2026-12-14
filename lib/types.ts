@@ -11,6 +11,23 @@ export interface WorkoutSet {
   timestamp: Date;
   sourceTimestamp?: string;
   estimated1RM?: number;
+  comboId?: string;
+  comboName?: string;
+  comboOrder?: number;
+}
+
+export interface ComboExerciseItem {
+  exerciseName: string;
+  variants: WorkoutVariant[];
+  exoVariant?: string;
+  equipment: WorkoutEquipment;
+  weight: number;
+  reps: number;
+}
+
+export interface ComboFormData {
+  name?: string;
+  exercises: ComboExerciseItem[];
 }
 
 export interface WorkoutSession {

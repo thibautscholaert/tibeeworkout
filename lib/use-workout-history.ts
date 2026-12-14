@@ -41,6 +41,9 @@ export function useWorkoutHistory() {
           timestamp: new Date(item.timestamp),
           sourceTimestamp: item.timestamp,
           estimated1RM: item.oneRM,
+          comboId: item.comboId,
+          comboName: item.comboName,
+          comboOrder: item.comboOrder,
         }));
         setHistory(transformedHistory);
         // Cache for 2 minutes

@@ -1,7 +1,15 @@
 'use server';
 
 import { getDefaultEquipment } from '@/lib/exercises';
-import { WORKOUT_EQUIPMENT, WORKOUT_VARIANTS, type NoteFormData, type SetFormData, type WorkoutEquipment, type WorkoutVariant } from '@/lib/schemas';
+import {
+  WORKOUT_EQUIPMENT,
+  WORKOUT_VARIANTS,
+  type ComboFormData,
+  type NoteFormData,
+  type SetFormData,
+  type WorkoutEquipment,
+  type WorkoutVariant,
+} from '@/lib/schemas';
 import { ExerciseNote, Profile, Program, TutorialVideo } from '@/lib/types';
 import { calculateEstimated1RM } from '@/lib/utils';
 import { extractYouTubeId } from '@/lib/youtube';
@@ -19,6 +27,19 @@ const auth = new JWT({
 });
 
 const doc = new GoogleSpreadsheet(process.env.GOOGLE_SHEET_ID || '', auth);
+
+const WORKOUTS_HEADERS = [
+  'Exercise',
+  'Variant',
+  'Exo Variant',
+  'Equipement',
+  'Weight',
+  'Reps',
+  'Timestamp',
+  'Combo ID',
+  'Combo Name',
+  'Combo Order',
+];
 
 function normalizeWorkoutVariant(value?: string): WorkoutVariant[] {
   const list: WorkoutVariant[] = [];
@@ -82,7 +103,7 @@ export async function saveWorkoutSet(data: SetFormData & { timestamp: Date }) {
     await doc.loadInfo();
     const sheet = doc.sheetsByTitle['Workouts'] || doc.sheetsByIndex[0];
 
-    await ensureHeaders(sheet, ['Exercise', 'Variant', 'Exo Variant', 'Equipement', 'Weight', 'Reps', 'Timestamp']);
+    await ensureHeaders(sheet, WORKOUTS_HEADERS);
 
     const newRow = {
       Timestamp: data.timestamp.toISOString(),
@@ -92,11 +113,15 @@ export async function saveWorkoutSet(data: SetFormData & { timestamp: Date }) {
       Equipement: data.equipment,
       Weight: data.weight.toString(),
       Reps: data.reps.toString(),
+      'Combo ID': '',
+      'Combo Name': '',
+      'Combo Order': '',
     };
 
     await sheet.addRow(newRow);
 
     // On force Next.js à rafraîchir les données sur les pages qui utilisent cette action
+    revalidatePath('/log');
     revalidatePath('/history');
     revalidatePath('/stats');
 
@@ -104,6 +129,42 @@ export async function saveWorkoutSet(data: SetFormData & { timestamp: Date }) {
   } catch (error) {
     console.error('Error saving to Google Sheets:', error);
     return { success: false, error: 'Failed to save data' };
+  }
+}
+
+export async function saveWorkoutCombo(data: ComboFormData & { timestamp: Date }) {
+  try {
+    await doc.loadInfo();
+    const sheet = doc.sheetsByTitle['Workouts'] || doc.sheetsByIndex[0];
+
+    await ensureHeaders(sheet, WORKOUTS_HEADERS);
+
+    const comboId = crypto.randomUUID();
+    const timestampIso = data.timestamp.toISOString();
+
+    const rows = data.exercises.map((exercise, index) => ({
+      Timestamp: timestampIso,
+      Exercise: exercise.exerciseName,
+      Variant: exercise.variants.join(','),
+      'Exo Variant': exercise.exoVariant || '',
+      Equipement: exercise.equipment,
+      Weight: exercise.weight.toString(),
+      Reps: exercise.reps.toString(),
+      'Combo ID': comboId,
+      'Combo Name': data.name || '',
+      'Combo Order': (index + 1).toString(),
+    }));
+
+    await sheet.addRows(rows);
+
+    revalidatePath('/log');
+    revalidatePath('/history');
+    revalidatePath('/stats');
+
+    return { success: true, comboId };
+  } catch (error) {
+    console.error('Error saving combo to Google Sheets:', error);
+    return { success: false, error: 'Failed to save combo' };
   }
 }
 
@@ -116,7 +177,12 @@ function isSameStoredTimestamp(storedTimestamp: string, targetTimestamp: string)
   return Number.isFinite(storedTime) && Number.isFinite(targetTime) && storedTime === targetTime;
 }
 
-export async function deleteWorkoutSet(data: { exerciseName: string; timestamp: string }) {
+export async function deleteWorkoutSet(data: {
+  exerciseName: string;
+  timestamp: string;
+  comboId?: string;
+  comboOrder?: number;
+}) {
   try {
     if (!data.exerciseName || !data.timestamp) {
       return { success: false, error: 'Missing workout set data' };
@@ -126,7 +192,15 @@ export async function deleteWorkoutSet(data: { exerciseName: string; timestamp: 
     const sheet = doc.sheetsByTitle['Workouts'] || doc.sheetsByIndex[0];
     const rows = await sheet.getRows();
     const existingRow = rows.find((row: any) => {
-      return row.get('Exercise') === data.exerciseName && isSameStoredTimestamp(row.get('Timestamp') || '', data.timestamp);
+      const matchName = row.get('Exercise') === data.exerciseName;
+      const matchTime = isSameStoredTimestamp(row.get('Timestamp') || '', data.timestamp);
+      if (!matchName || !matchTime) return false;
+      if (data.comboId && row.get('Combo ID') !== data.comboId) return false;
+      if (data.comboOrder !== undefined) {
+        const rowOrder = row.get('Combo Order') ? parseInt(row.get('Combo Order'), 10) : undefined;
+        if (rowOrder !== data.comboOrder) return false;
+      }
+      return true;
     });
 
     if (!existingRow) {
@@ -143,6 +217,36 @@ export async function deleteWorkoutSet(data: { exerciseName: string; timestamp: 
   } catch (error) {
     console.error('Error deleting workout set from Google Sheets:', error);
     return { success: false, error: 'Failed to delete workout set' };
+  }
+}
+
+export async function deleteWorkoutCombo(comboId: string) {
+  try {
+    if (!comboId) {
+      return { success: false, error: 'Missing combo ID' };
+    }
+
+    await doc.loadInfo();
+    const sheet = doc.sheetsByTitle['Workouts'] || doc.sheetsByIndex[0];
+    const rows = await sheet.getRows();
+    const rowsToDelete = rows.filter((row: any) => row.get('Combo ID') === comboId);
+
+    if (rowsToDelete.length === 0) {
+      return { success: false, error: 'Combo not found' };
+    }
+
+    for (const row of rowsToDelete) {
+      await row.delete();
+    }
+
+    revalidatePath('/log');
+    revalidatePath('/history');
+    revalidatePath('/stats');
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error deleting combo from Google Sheets:', error);
+    return { success: false, error: 'Failed to delete combo' };
   }
 }
 
@@ -200,12 +304,17 @@ export async function getWorkoutHistory() {
     const rows = await sheet.getRows();
 
     const history = rows.map((row) => {
-      const weight = parseFloat(row.get('Weight'));
-      const reps = parseInt(row.get('Reps'));
+      const weight = parseFloat(row.get('Weight')) || 0;
+      const reps = parseInt(row.get('Reps'), 10) || 0;
       const exerciseName = row.get('Exercise');
       const variants = normalizeWorkoutVariant(row.get('Variant'));
       const exoVariant = row.get('Exo Variant') || undefined;
       const equipment = normalizeWorkoutEquipment(row.get('Equipement'), exerciseName);
+      const comboId = row.get('Combo ID') || undefined;
+      const comboName = row.get('Combo Name') || undefined;
+      const rawOrder = row.get('Combo Order');
+      const comboOrder = rawOrder ? parseInt(rawOrder, 10) : undefined;
+
       return {
         timestamp: row.get('Timestamp'),
         exerciseName,
@@ -215,6 +324,9 @@ export async function getWorkoutHistory() {
         weight,
         reps,
         oneRM: calculateEstimated1RM(weight, reps, exerciseName),
+        comboId,
+        comboName,
+        comboOrder,
       };
     });
 

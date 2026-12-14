@@ -15,18 +15,50 @@ export const copySessionToClipboard = async (sets: WorkoutSet[]) => {
   }
 };
 
+type ClipboardItem =
+  | {
+      type: 'exercise';
+      exerciseName: string;
+      variants: WorkoutVariant[];
+      exoVariant?: string;
+      equipment: WorkoutEquipment;
+      sets: WorkoutSet[];
+    }
+  | {
+      type: 'combo';
+      comboId: string;
+      comboName?: string;
+      sets: WorkoutSet[];
+    };
+
 const formatSessionSets = (sets: WorkoutSet[]): string => {
-  const groupedSets: { exerciseName: string; variants: WorkoutVariant[]; exoVariant?: string; equipment: WorkoutEquipment; sets: WorkoutSet[] }[] =
-    [];
+  const items: ClipboardItem[] = [];
 
   sets.forEach((set) => {
+    if (set.comboId) {
+      const last = items[items.length - 1];
+      if (last && last.type === 'combo' && last.comboId === set.comboId) {
+        last.sets.push(set);
+        last.sets.sort((a, b) => (a.comboOrder ?? 0) - (b.comboOrder ?? 0));
+      } else {
+        items.push({
+          type: 'combo',
+          comboId: set.comboId,
+          comboName: set.comboName,
+          sets: [set],
+        });
+      }
+      return;
+    }
+
     const variants = set.variants || [];
     const exoVariant = set.exoVariant;
     const equipment = set.equipment || 'floor';
-    const previousGroup = groupedSets[groupedSets.length - 1];
+    const previousGroup = items[items.length - 1];
 
     if (
       previousGroup &&
+      previousGroup.type === 'exercise' &&
       previousGroup.exerciseName === set.exerciseName &&
       areSameVariants(previousGroup.variants, variants) &&
       previousGroup.exoVariant === exoVariant &&
@@ -36,11 +68,26 @@ const formatSessionSets = (sets: WorkoutSet[]): string => {
       return;
     }
 
-    groupedSets.push({ exerciseName: set.exerciseName, variants, exoVariant, equipment, sets: [set] });
+    items.push({ type: 'exercise', exerciseName: set.exerciseName, variants, exoVariant, equipment, sets: [set] });
   });
 
-  return groupedSets
-    .map(({ exerciseName, variants, exoVariant, equipment, sets: exerciseSets }) => {
+  return items
+    .map((item) => {
+      if (item.type === 'combo') {
+        const title = item.comboName ? `[Combo - ${item.comboName}]` : '[Combo]';
+        const steps = item.sets.map((s, idx) => {
+          const exerciseData = EXERCISES.find((ex) => ex.name.toLowerCase() === s.exerciseName.toLowerCase());
+          const isTimeType = exerciseData?.repType === 'time';
+          const repsStr = isTimeType ? `${s.reps}${exerciseData?.repTypeUnit === 'minute' ? "'" : "''"}` : `${s.reps}`;
+          const weightStr = s.weight === 0 ? 'BW' : `+${s.weight}kg`;
+          const variantLabel = s.variants && s.variants.length > 0 ? ` (${s.variants.join(',')})` : '';
+          const exoVariantLabel = s.exoVariant ? ` (${s.exoVariant})` : '';
+          return `${idx + 1}. ${s.exerciseName}${variantLabel}${exoVariantLabel} [${s.equipment}] ${weightStr} × ${repsStr}`;
+        });
+        return `${title}\n${steps.join('\n')}`;
+      }
+
+      const { exerciseName, variants, exoVariant, equipment, sets: exerciseSets } = item;
       const setsByWeight = exerciseSets.reduce(
         (acc, set) => {
           const weightKey = set.weight === 0 ? 'BW' : `${set.weight}kg`;
@@ -57,12 +104,12 @@ const formatSessionSets = (sets: WorkoutSet[]): string => {
       const exerciseLabel = `${exerciseName}${variantLabel}${exoVariantLabel} [${equipment}]`;
       return Object.entries(setsByWeight)
         .map(([weight, reps]) => {
-          const repsStr = reps.map((rep) => (isTimeType ? `${rep}${exerciseData.repTypeUnit === 'minute' ? "'" : "''"}` : rep)).join('/');
+          const repsStr = reps.map((rep) => (isTimeType ? `${rep}${exerciseData?.repTypeUnit === 'minute' ? "'" : "''"}` : rep)).join('/');
           return `${exerciseLabel} ${weight} ${repsStr}`;
         })
         .join('\n');
     })
-    .join('\n');
+    .join('\n\n');
 };
 
 export const copyWeekToClipboard = async (weekSets: WorkoutSet[]) => {

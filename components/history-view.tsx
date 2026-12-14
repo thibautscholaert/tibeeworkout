@@ -28,6 +28,7 @@ import {
   TrendingUp,
   Trophy,
   X,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -529,6 +530,15 @@ export function HistoryView() {
                                                 <span className="text-xs text-muted-foreground">×</span>
                                                 <span className="text-sm font-medium font-mono">{formatReps(set.reps, set.exerciseName)}</span>
                                               </div>
+                                              {(set.comboName || set.comboId) && (
+                                                <Badge
+                                                  variant="outline"
+                                                  className="text-[10px] h-4 px-1 bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                                >
+                                                  <Zap className="h-2.5 w-2.5 mr-0.5 fill-current" />
+                                                  {set.comboName || 'Combo'}
+                                                </Badge>
+                                              )}
                                               {set.estimated1RM && (
                                                 <div className="flex items-center gap-1">
                                                   <span className="text-xs text-muted-foreground">1RM:</span>
