@@ -408,6 +408,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
     category: ['skill', 'push_vertical'],
     strengthType: 'skill',
     equipment: 'parallette',
+    exoVariants: ['one arm', 'press', 'stalder'],
   },
   {
     name: 'Handstand hold',

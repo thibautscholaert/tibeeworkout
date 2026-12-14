@@ -5,6 +5,7 @@ import { ChronoIndicator } from '@/components/chrono-indicator';
 import { ComboForm } from '@/components/combo-form';
 import { ExerciseTutorials } from '@/components/exercise-tutorials';
 import { NotesForm } from '@/components/notes-form';
+import { QuickAiPopin } from '@/components/quick-ai-popin';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -1118,7 +1119,7 @@ export function LogView() {
                         <p className="font-medium text-sm overflow-ellipsis line-clamp-1">{suggestions.nextExercise}</p>
                         <div className="flex gap-1">
                           {suggestions.suggestedVariants.map((suggestedVariant) => (
-                            <Badge variant="secondary" className="shrink-0 text-xs">
+                            <Badge key={suggestedVariant} variant="secondary" className="shrink-0 text-xs">
                               {suggestedVariant}
                             </Badge>
                           ))}
@@ -1957,6 +1958,14 @@ export function LogView() {
       <Separator className="my-3" />
 
       <ExerciseTutorials selectedExercise={selectedExercise} />
+
+      {/* Quick AI What's Next sticky button & popin */}
+      <QuickAiPopin
+        todaySession={todaySession}
+        selectedProgram={selectedProgram}
+        selectedSession={selectedSession}
+        workoutPrograms={workoutPrograms}
+      />
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comboFormSchema } from './lib/schemas.ts';
-import { getTodaySession, groupTodaySession } from './lib/today-session.ts';
-import type { WorkoutSet } from './lib/types.ts';
+import { comboFormSchema } from './lib/schemas';
+import { getTodaySession, groupTodaySession } from './lib/today-session';
+import type { WorkoutSet } from './lib/types';
 
 test('comboFormSchema validates combo form data', () => {
   // Should fail with fewer than 2 exercises
