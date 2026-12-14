@@ -38,11 +38,42 @@ import React, { useMemo, useState } from 'react';
 
 type ViewMode = 'timeline' | 'tree' | 'targets';
 
+export const SKILL_FAMILIES = [
+  { id: 'planche', label: 'Planche', match: (m: EvaluatedMilestone) => m.definition.id.includes('planche') },
+  {
+    id: 'handstand',
+    label: 'Handstand & HSPU',
+    match: (m: EvaluatedMilestone) =>
+      m.definition.id.includes('hs_') || m.definition.id.includes('hspu') || m.definition.id.includes('oahs'),
+  },
+  { id: 'front_lever', label: 'Front lever', match: (m: EvaluatedMilestone) => m.definition.id.includes('fl_') },
+  { id: 'muscle_up', label: 'Muscle-up', match: (m: EvaluatedMilestone) => m.definition.id.includes('muscleup') },
+  {
+    id: 'pullup_oap',
+    label: 'Tractions & OAP',
+    match: (m: EvaluatedMilestone) => m.definition.id.includes('pull') || m.definition.id.includes('oap'),
+  },
+  {
+    id: 'dips_rings',
+    label: 'Dips & Anneaux',
+    match: (m: EvaluatedMilestone) =>
+      m.definition.id.includes('dips') || m.definition.id.includes('rings_support'),
+  },
+  { id: 'back_lever', label: 'Back lever', match: (m: EvaluatedMilestone) => m.definition.id.includes('back_lever') },
+  { id: 'human_flag', label: 'Human flag', match: (m: EvaluatedMilestone) => m.definition.id.includes('human_flag') },
+  {
+    id: 'lsit_vsit',
+    label: 'L-sit & V-sit',
+    match: (m: EvaluatedMilestone) => m.definition.id.includes('lsit') || m.definition.id.includes('vsit'),
+  },
+] as const;
+
 export function MelistonesView() {
   const { history } = useWorkout();
   const [viewMode, setViewMode] = useState<ViewMode>('tree');
   const [selectedCategory, setSelectedCategory] = useState<SkillCategory | 'all'>('all');
   const [selectedDifficulty, setSelectedDifficulty] = useState<SkillDifficulty | 'all'>('all');
+  const [selectedSkill, setSelectedSkill] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
 
   // Evaluate all milestones against workout history
@@ -63,6 +94,12 @@ export function MelistonesView() {
       if (selectedDifficulty !== 'all' && m.definition.difficulty !== selectedDifficulty) {
         return false;
       }
+      if (selectedSkill !== 'all') {
+        const family = SKILL_FAMILIES.find((f) => f.id === selectedSkill);
+        if (family && !family.match(m)) {
+          return false;
+        }
+      }
       if (viewMode === 'tree') {
         if (statusFilter === 'unlocked' && m.status !== 'unlocked') {
           return false;
@@ -73,7 +110,7 @@ export function MelistonesView() {
       }
       return true;
     });
-  }, [evaluatedMilestones, selectedCategory, selectedDifficulty, statusFilter, viewMode]);
+  }, [evaluatedMilestones, selectedCategory, selectedDifficulty, selectedSkill, statusFilter, viewMode]);
 
   // Grouped by category for tree view
   const categorizedMilestones = useMemo(() => {
@@ -255,7 +292,8 @@ export function MelistonesView() {
 
       {/* Filter Chips Bar */}
       <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
+        {/* Category Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs no-scrollbar">
           <Button
             variant={selectedCategory === 'all' ? 'default' : 'outline'}
             size="sm"
@@ -282,6 +320,46 @@ export function MelistonesView() {
           })}
         </div>
 
+        {/* Discreet Skill Family Filter */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-xs">
+          <span className="text-[11px] font-semibold text-muted-foreground shrink-0 flex items-center gap-1 pl-0.5">
+            <Sparkles className="h-3 w-3 text-primary" />
+            <span>Figure :</span>
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setSelectedSkill('all')}
+            className={cn(
+              'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all shrink-0 cursor-pointer',
+              selectedSkill === 'all'
+                ? 'bg-foreground text-background font-bold shadow-2xs'
+                : 'bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+            )}
+          >
+            Toutes
+          </button>
+
+          {SKILL_FAMILIES.map((skill) => {
+            const isSelected = selectedSkill === skill.id;
+            return (
+              <button
+                key={skill.id}
+                type="button"
+                onClick={() => setSelectedSkill(isSelected ? 'all' : skill.id)}
+                className={cn(
+                  'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all shrink-0 cursor-pointer border',
+                  isSelected
+                    ? 'bg-primary text-primary-foreground border-primary font-bold shadow-2xs'
+                    : 'bg-card/60 border-border/40 text-muted-foreground hover:bg-accent hover:text-foreground'
+                )}
+              >
+                <span>{skill.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {viewMode !== 'timeline' && viewMode !== 'targets' && (
           <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
             <div className="flex items-center gap-1">
@@ -296,15 +374,26 @@ export function MelistonesView() {
               </button>
             </div>
 
-            {selectedDifficulty !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setSelectedDifficulty('all')}
-                className="text-xs text-primary hover:underline cursor-pointer"
-              >
-                Réinitialiser filtre difficulté
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {selectedSkill !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSkill('all')}
+                  className="text-xs text-primary hover:underline cursor-pointer"
+                >
+                  Effacer figure
+                </button>
+              )}
+              {selectedDifficulty !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDifficulty('all')}
+                  className="text-xs text-primary hover:underline cursor-pointer"
+                >
+                  Effacer difficulté
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -317,13 +406,24 @@ export function MelistonesView() {
               <Trophy className="h-10 w-10 text-muted-foreground/50 mx-auto" />
               <h3 className="font-semibold text-base">Aucun skill débloqué</h3>
               <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                {selectedCategory !== 'all'
-                  ? `Aucun jalon débloqué dans la catégorie "${CATEGORY_META[selectedCategory].label}".`
-                  : 'Commencez à enregistrer vos séances de callisthénie pour débloquer automatiquement vos premiers jalons chronologiques !'}
+                {selectedSkill !== 'all'
+                  ? 'Aucun jalon débloqué pour la figure sélectionnée.'
+                  : selectedCategory !== 'all'
+                    ? `Aucun jalon débloqué dans la catégorie "${CATEGORY_META[selectedCategory].label}".`
+                    : 'Commencez à enregistrer vos séances de callisthénie pour débloquer automatiquement vos premiers jalons chronologiques !'}
               </p>
-              {selectedCategory !== 'all' && (
-                <Button variant="outline" size="sm" onClick={() => setSelectedCategory('all')} className="mt-2 text-xs">
-                  Voir toutes les catégories
+              {(selectedCategory !== 'all' || selectedSkill !== 'all' || selectedDifficulty !== 'all') && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    setSelectedSkill('all');
+                    setSelectedDifficulty('all');
+                  }}
+                  className="mt-2 text-xs"
+                >
+                  Réinitialiser les filtres
                 </Button>
               )}
             </div>
@@ -539,13 +639,24 @@ export function MelistonesView() {
               <Sparkles className="h-10 w-10 text-amber-500 mx-auto" />
               <h3 className="font-semibold text-base">Aucun objectif verrouillé</h3>
               <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                {selectedCategory !== 'all'
-                  ? `Toutes les figures de la catégorie "${CATEGORY_META[selectedCategory].label}" sont déjà débloquées !`
-                  : 'Toutes les figures répertoriées sont déjà accomplies !'}
+                {selectedSkill !== 'all'
+                  ? 'Tous les objectifs pour cette figure sont déjà débloqués !'
+                  : selectedCategory !== 'all'
+                    ? `Toutes les figures de la catégorie "${CATEGORY_META[selectedCategory].label}" sont déjà débloquées !`
+                    : 'Toutes les figures répertoriées sont déjà accomplies !'}
               </p>
-              {selectedCategory !== 'all' && (
-                <Button variant="outline" size="sm" onClick={() => setSelectedCategory('all')} className="mt-2 text-xs">
-                  Voir toutes les catégories
+              {(selectedCategory !== 'all' || selectedSkill !== 'all' || selectedDifficulty !== 'all') && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    setSelectedSkill('all');
+                    setSelectedDifficulty('all');
+                  }}
+                  className="mt-2 text-xs"
+                >
+                  Réinitialiser les filtres
                 </Button>
               )}
             </div>

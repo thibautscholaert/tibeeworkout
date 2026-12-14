@@ -2,10 +2,11 @@
 
 import { StatsExerciseSection } from '@/components/stats/stats-exercise-section';
 import { StatsGlobalSection } from '@/components/stats/stats-global-section';
+import { Badge } from '@/components/ui/badge';
 import { useReactFormPersistence } from '@/lib/form-persistence';
 import { cn } from '@/lib/utils';
 import { useWorkout } from '@/lib/workout-context';
-import { BarChart3, Dumbbell, TrendingUp } from 'lucide-react';
+import { BarChart3, Dumbbell, Sparkles, TrendingUp } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -66,19 +67,25 @@ export function StatsView() {
     saveFormValues({ view, timeRange, customWeeks });
   }, [view, timeRange, customWeeks, saveFormValues]);
 
-  const filteredHistory = useMemo(() => filterHistoryByRange(history, timeRange, customWeeks), [history, timeRange, customWeeks]);
+  const filteredHistory = useMemo(
+    () => filterHistoryByRange(history, timeRange, customWeeks),
+    [history, timeRange, customWeeks]
+  );
 
-  const exerciseCount = useMemo(() => new Set(filteredHistory.map((s) => s.exerciseName)).size, [filteredHistory]);
+  const exerciseCount = useMemo(
+    () => new Set(filteredHistory.map((s) => s.exerciseName)).size,
+    [filteredHistory]
+  );
 
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center gap-6 py-16 text-center">
-        <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/10 border border-primary/20">
-          <TrendingUp className="h-8 w-8 text-primary animate-pulse" />
+        <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
+          <TrendingUp className="h-9 w-9 text-primary animate-pulse" />
         </div>
-        <div className="space-y-2">
-          <h2 className="text-xl font-semibold">Loading Stats...</h2>
-          <p className="text-sm text-muted-foreground">Fetching your workout data</p>
+        <div className="space-y-1.5">
+          <h2 className="text-xl font-bold tracking-tight">Chargement des statistiques...</h2>
+          <p className="text-xs text-muted-foreground">Synchronisation de vos séances</p>
         </div>
       </div>
     );
@@ -87,112 +94,132 @@ export function StatsView() {
   if (history.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-6 py-16 text-center">
-        <motion.div className="flex h-20 w-20 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/10 border border-primary/20">
-          <TrendingUp className="h-8 w-8 text-primary" />
-        </motion.div>
-        <div className="space-y-2">
-          <h2 className="text-xl font-semibold">No Stats Yet</h2>
-          <p className="text-sm text-muted-foreground">Log some workouts to see your progress</p>
+        <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
+          <TrendingUp className="h-9 w-9 text-primary" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-xl font-bold tracking-tight">Aucune statistique disponible</h2>
+          <p className="text-xs text-muted-foreground max-w-sm">
+            Enregistrez quelques séries dans la vue Log pour observer votre progression.
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight">Stats</h1>
-        <div className="flex items-center gap-2 shrink-0">
-          <motion.div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary">
-            {exerciseCount}
-          </motion.div>
-          <span className="text-sm text-muted-foreground">exercices</span>
+    <div className="flex flex-col gap-5 pb-12">
+      {/* Sticky Header */}
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-md pt-2 pb-1 border-b border-border/40">
+        <div className="flex items-center justify-between">
+          <div className="space-y-0.5">
+            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+              <TrendingUp className="h-6 w-6 text-primary" />
+              <span>Stats &amp; Analyse</span>
+            </h1>
+            <p className="text-xs text-muted-foreground">Volume, consistance et records de progression</p>
+          </div>
+
+          <Badge variant="outline" className="text-xs py-1 px-2.5 bg-primary/10 text-primary border-primary/20 font-bold">
+            {exerciseCount} figure{exerciseCount > 1 ? 's' : ''}
+          </Badge>
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-muted/30 p-1">
+      {/* Period Filter Bar */}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-muted/40 p-1">
           {SHORTCUT_OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
               onClick={() => setTimeRange(opt.value)}
               className={cn(
-                'flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors',
-                timeRange === opt.value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                'flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer',
+                timeRange === opt.value
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
               {opt.label}
             </button>
           ))}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground shrink-0">Dernières</span>
-          <input
-            type="number"
-            min={1}
-            max={104}
-            value={customWeeks}
-            onChange={(e) => {
-              const val = Math.max(1, Math.min(104, Number(e.target.value)));
-              setCustomWeeks(val);
-              setTimeRange('nw');
-            }}
-            onFocus={() => setTimeRange('nw')}
+          <button
+            type="button"
+            onClick={() => setTimeRange('nw')}
             className={cn(
-              'w-14 rounded-md border px-2 py-1 text-xs text-center transition-colors bg-background',
-              timeRange === 'nw' ? 'border-primary text-foreground' : 'border-border/60 text-muted-foreground'
+              'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+              timeRange === 'nw'
+                ? 'bg-background text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
             )}
-          />
-          <span className="text-xs text-muted-foreground shrink-0">semaines</span>
+          >
+            Perso
+          </button>
         </div>
+
+        {timeRange === 'nw' && (
+          <div className="flex items-center justify-center gap-2 py-1 px-3 bg-muted/30 rounded-lg border border-border/40 text-xs text-muted-foreground">
+            <span>Afficher les</span>
+            <input
+              type="number"
+              min={1}
+              max={104}
+              value={customWeeks}
+              onChange={(e) => {
+                const val = Math.max(1, Math.min(104, Number(e.target.value)));
+                setCustomWeeks(val);
+              }}
+              className="w-12 h-6 rounded-md border border-border/60 px-1 text-center font-bold text-foreground bg-background text-xs"
+            />
+            <span>dernières semaines</span>
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      {/* View Mode Switcher */}
+      <div className="grid grid-cols-2 gap-2 p-1 bg-muted/60 rounded-xl border border-border/50">
         <button
           type="button"
           onClick={() => setView('global')}
           className={cn(
-            'flex items-center justify-center gap-4 rounded-xl border text-sm font-medium transition-all py-3',
+            'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer',
             view === 'global'
-              ? 'border-green-500/60 bg-green-500/10 text-green-500 shadow-sm shadow-green-500/10'
-              : 'border-border/60 bg-muted/20 text-muted-foreground hover:border-green-500/30 hover:text-green-400'
+              ? 'bg-background text-foreground shadow-xs font-bold'
+              : 'text-muted-foreground hover:text-foreground'
           )}
         >
-          <div
-            className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-lg transition-colors',
-              view === 'global' ? 'bg-green-500/20' : 'bg-muted/50'
-            )}
-          >
-            <BarChart3 className="h-4 shrink-0" />
-          </div>
-          Global
+          <BarChart3 className="h-4 w-4 text-primary" />
+          <span>Vue Globale</span>
         </button>
+
         <button
           type="button"
           onClick={() => setView('exercise')}
           className={cn(
-            'flex items-center justify-center gap-4 rounded-xl border text-sm font-medium transition-all py-3',
+            'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer',
             view === 'exercise'
-              ? 'border-green-500/60 bg-green-500/10 text-green-500 shadow-sm shadow-green-500/10'
-              : 'border-border/60 bg-muted/20 text-muted-foreground hover:border-green-500/30 hover:text-green-400'
+              ? 'bg-background text-foreground shadow-xs font-bold'
+              : 'text-muted-foreground hover:text-foreground'
           )}
         >
-          <div
-            className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-lg transition-colors',
-              view === 'exercise' ? 'bg-green-500/20' : 'bg-muted/50'
-            )}
-          >
-            <Dumbbell className="h-4 shrink-0" />
-          </div>
-          Par exercice
+          <Dumbbell className="h-4 w-4 text-primary" />
+          <span>Par Exercice</span>
         </button>
       </div>
 
-      <motion.div key={view} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-        {view === 'global' ? <StatsGlobalSection history={filteredHistory} /> : <StatsExerciseSection history={filteredHistory} />}
+      {/* Content Section */}
+      <motion.div
+        key={view}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+      >
+        {view === 'global' ? (
+          <StatsGlobalSection history={filteredHistory} />
+        ) : (
+          <StatsExerciseSection history={filteredHistory} />
+        )}
       </motion.div>
     </div>
   );

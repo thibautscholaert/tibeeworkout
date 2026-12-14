@@ -638,10 +638,16 @@ export function LogView() {
     setSuggestionIndex(0);
   }, [allSuggestions.length, selectedProgram, selectedSession]);
 
-  // Calculate most practiced exercises (top 5 by number of sets)
+  // Calculate most practiced exercises (last 6 months, favorite exercises)
   const mostPracticedExercises = useMemo(() => {
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+
+    const recentHistory = history.filter((set) => new Date(set.timestamp) >= sixMonthsAgo);
+    const sourceHistory = recentHistory.length > 0 ? recentHistory : history;
+
     const exerciseCounts = new Map<string, number>();
-    history
+    sourceHistory
       .filter((set) => {
         const exercice = EXERCISES.find((e) => e.name === set.exerciseName);
         return exercice && exercice.favorite;

@@ -27,13 +27,11 @@ export const REST_SECONDS_BY_EXERCISE: Record<string, [number, number]> = {
 
   // ===== CALISTHÉNIE - PULLING / STRENGTH =====
   'Pull up': [180, 300],
-  'Chin up': [180, 300],
 
   'Eccentric OAP': [180, 300],
   'Assisted OAP': [180, 300],
 
   'Muscle up': [180, 300],
-  'Ring muscle up': [180, 300],
 
   'Face Pull': [45, 90],
 
@@ -255,18 +253,6 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
         <li>Active scapula depress / shoulders down</li>
       </ul>  `,
     },
-    exoVariants: ['archer', 'wide', 'close', 'hammer', 'typewriter', 'one arm', 'australian'],
-  },
-  {
-    name: 'Chin up',
-    tags: ['Back', 'Lats', 'Biceps', 'Compound', 'Pulling'],
-    favorite: false,
-    isPowerlifting: false,
-    bodyweight: true,
-    repType: 'reps',
-    category: ['pull_vertical'],
-    strengthType: 'strength',
-    equipment: 'bar',
     exoVariants: ['archer', 'wide', 'close', 'hammer', 'typewriter', 'one arm', 'australian'],
   },
   {
@@ -533,6 +519,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
     category: ['skill', 'core'],
     strengthType: 'skill',
     equipment: 'bar',
+    exoVariants: ['downward low', 'low', 'high'],
   },
   {
     name: 'Plank',
@@ -597,6 +584,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
         <li><strong>Skill Transfer :</strong> Travaille la phase de verrouillage utile pour tes <strong>HSPU</strong>.</li>
       </ul>`,
     },
+    exoVariants: ['standing'],
   },
   {
     name: 'Lateral raises',

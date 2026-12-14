@@ -12,7 +12,7 @@ import { useReactFormPersistence } from '@/lib/form-persistence';
 import { calculate1RM, groupSetsBySession } from '@/lib/stats-utils';
 import type { WorkoutSet } from '@/lib/types';
 import { calculateEstimated1RM, cn, formatDate, formatReps, formatWeight, isBW } from '@/lib/utils';
-import { BicepsFlexed, Check, ChevronDown, Search, Star, TrendingUp } from 'lucide-react';
+import { BicepsFlexed, Check, ChevronDown, Dumbbell, Flame, Search, Sparkles, Star, TrendingUp, Trophy, Zap } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
@@ -31,6 +31,8 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
     const saved = loadSavedValues();
     return saved?.selectedExercise || '';
   });
+  const [selectedVariant, setSelectedVariant] = useState<string>('all');
+  const [selectedEquipment, setSelectedEquipment] = useState<string>('all');
   const [exerciseOpen, setExerciseOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState<string>(() => {
     const saved = loadSavedValues();
@@ -41,14 +43,26 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
     saveFormValues({ selectedExercise, searchQuery });
   }, [selectedExercise, searchQuery, saveFormValues]);
 
+  // Reset variant and equipment filters when exercise changes
+  useEffect(() => {
+    setSelectedVariant('all');
+    setSelectedEquipment('all');
+  }, [selectedExercise]);
+
   const exercises = useMemo(() => {
     const unique = new Set(history.map((s) => s.exerciseName));
     return Array.from(unique).sort();
   }, [history]);
 
   const mostPracticedExercises = useMemo(() => {
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+
+    const recentHistory = history.filter((set) => new Date(set.timestamp) >= sixMonthsAgo);
+    const sourceHistory = recentHistory.length > 0 ? recentHistory : history;
+
     const exerciseCounts = new Map<string, number>();
-    history.forEach((set) => {
+    sourceHistory.forEach((set) => {
       const count = exerciseCounts.get(set.exerciseName) || 0;
       exerciseCounts.set(set.exerciseName, count + 1);
     });
@@ -73,14 +87,110 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
   const exerciseData = useMemo(() => EXERCISES.find((ex) => ex.name === selectedExercise), [selectedExercise]);
   const repType = exerciseData?.repType ?? 'reps';
 
-  const selectedExerciseHistory = useMemo(
-    () => (selectedExercise ? history.filter((s) => s.exerciseName === selectedExercise) : []),
-    [history, selectedExercise]
-  );
+  // Dynamic variants present in history for the selected exercise AND current equipment
+  const availableVariants = useMemo(() => {
+    if (!selectedExercise) return [];
+    let exerciseSets = history.filter((s) => s.exerciseName === selectedExercise);
+    if (selectedEquipment !== 'all') {
+      exerciseSets = exerciseSets.filter((s) => (s.equipment || 'floor') === selectedEquipment);
+    }
+    const counts = new Map<string, number>();
+
+    exerciseSets.forEach((s) => {
+      const vars = s.variants && s.variants.length > 0 ? s.variants : ['default'];
+      vars.forEach((v) => {
+        counts.set(v, (counts.get(v) || 0) + 1);
+      });
+    });
+
+    const totalVariantsCount = Array.from(counts.values()).reduce((sum, c) => sum + c, 0);
+
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([variant, count]) => ({
+        variant,
+        count,
+        percent: totalVariantsCount > 0 ? Math.round((count / totalVariantsCount) * 100) : 0,
+      }));
+  }, [history, selectedExercise, selectedEquipment]);
+
+  // Dynamic equipments present in history for the selected exercise AND current variant
+  const availableEquipments = useMemo(() => {
+    if (!selectedExercise) return [];
+    let exerciseSets = history.filter((s) => s.exerciseName === selectedExercise);
+    if (selectedVariant !== 'all') {
+      exerciseSets = exerciseSets.filter((s) => {
+        const vars = s.variants || [];
+        if (selectedVariant === 'default') {
+          return vars.length === 0 || vars.includes('default');
+        }
+        return vars.includes(selectedVariant as any);
+      });
+    }
+    const counts = new Map<string, number>();
+
+    exerciseSets.forEach((s) => {
+      const eq = s.equipment || 'floor';
+      counts.set(eq, (counts.get(eq) || 0) + 1);
+    });
+
+    const totalEquipmentsCount = Array.from(counts.values()).reduce((sum, c) => sum + c, 0);
+
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([equipment, count]) => ({
+        equipment,
+        count,
+        percent: totalEquipmentsCount > 0 ? Math.round((count / totalEquipmentsCount) * 100) : 0,
+      }));
+  }, [history, selectedExercise, selectedVariant]);
+
+  // Auto-reset variant if it no longer exists for the newly selected equipment
+  useEffect(() => {
+    if (selectedVariant !== 'all' && availableVariants.length > 0) {
+      const exists = availableVariants.some((v) => v.variant === selectedVariant);
+      if (!exists) {
+        setSelectedVariant('all');
+      }
+    }
+  }, [availableVariants, selectedVariant]);
+
+  // Auto-reset equipment if it no longer exists for the newly selected variant
+  useEffect(() => {
+    if (selectedEquipment !== 'all' && availableEquipments.length > 0) {
+      const exists = availableEquipments.some((e) => e.equipment === selectedEquipment);
+      if (!exists) {
+        setSelectedEquipment('all');
+      }
+    }
+  }, [availableEquipments, selectedEquipment]);
+
+  // Filter exercise sets by selected variant and equipment
+  const filteredExerciseSets = useMemo(() => {
+    if (!selectedExercise) return [];
+    let sets = history.filter((s) => s.exerciseName === selectedExercise);
+
+    if (selectedVariant !== 'all') {
+      sets = sets.filter((s) => {
+        const vars = s.variants || [];
+        if (selectedVariant === 'default') {
+          return vars.length === 0 || vars.includes('default');
+        }
+        return vars.includes(selectedVariant as any);
+      });
+    }
+
+    if (selectedEquipment !== 'all') {
+      sets = sets.filter((s) => (s.equipment || 'floor') === selectedEquipment);
+    }
+
+    return sets;
+  }, [history, selectedExercise, selectedVariant, selectedEquipment]);
+
+  const selectedExerciseHistory = filteredExerciseSets;
 
   const chartData = useMemo(() => {
-    const exerciseSets = history.filter((s) => s.exerciseName === selectedExercise);
-    const sessions = groupSetsBySession(exerciseSets);
+    const sessions = groupSetsBySession(filteredExerciseSets);
     const sessionData = Array.from(sessions.entries()).map(([sessionKey, sets]) => ({
       sessionKey,
       value: sets.reduce((sum, set) => sum + set.reps, 0),
@@ -94,11 +204,10 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
         label: repType === 'time' ? 'Total Time' : 'Total Reps',
         metricType: 'reps' as const,
       }));
-  }, [history, selectedExercise, repType]);
+  }, [filteredExerciseSets, repType]);
 
   const bestPerfChartData = useMemo(() => {
-    const exerciseSets = history.filter((s) => s.exerciseName === selectedExercise);
-    const sessions = groupSetsBySession(exerciseSets);
+    const sessions = groupSetsBySession(filteredExerciseSets);
     const sessionBestPerf = Array.from(sessions.entries()).map(([sessionKey, sets]) => {
       const bestSet = sets.sort((a, b) => {
         const oneRMA = calculateEstimated1RM(a.weight, a.reps, selectedExercise) || 0;
@@ -137,11 +246,10 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
         weight: d.weight,
         oneRM: d.oneRM,
       }));
-  }, [history, selectedExercise, exerciseData]);
+  }, [filteredExerciseSets, selectedExercise, exerciseData]);
 
   const volumeChartData = useMemo(() => {
-    const exerciseSets = history.filter((s) => s.exerciseName === selectedExercise);
-    const sessions = groupSetsBySession(exerciseSets);
+    const sessions = groupSetsBySession(filteredExerciseSets);
     const sessionBestPerf = Array.from(sessions.entries()).map(([sessionKey, sets]) => {
       const bestSet = sets.sort((a, b) => {
         if (exerciseData?.bodyweight) return b.reps - a.reps;
@@ -177,47 +285,42 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
         weight: d.weight,
         oneRM: d.oneRM,
       }));
-  }, [history, selectedExercise, exerciseData]);
+  }, [filteredExerciseSets, selectedExercise, exerciseData]);
 
   const maxRepsPerSet = useMemo(() => {
-    const exerciseSets = history.filter((s) => s.exerciseName === selectedExercise);
-    if (exerciseSets.length === 0) return null;
-    const bestSet = exerciseSets.reduce((max, current) => (current.reps > (max?.reps ?? -1) ? current : max), exerciseSets[0]);
+    if (filteredExerciseSets.length === 0) return null;
+    const bestSet = filteredExerciseSets.reduce((max, current) => (current.reps > (max?.reps ?? -1) ? current : max), filteredExerciseSets[0]);
     return { date: bestSet.timestamp, count: bestSet.reps, weight: bestSet.weight };
-  }, [history, selectedExercise]);
+  }, [filteredExerciseSets]);
 
   const maxPerSession = useMemo(() => {
-    const exerciseSets = history.filter((s) => s.exerciseName === selectedExercise);
-    if (exerciseSets.length === 0) return null;
-    const sessions = groupSetsBySession(exerciseSets);
+    if (filteredExerciseSets.length === 0) return null;
+    const sessions = groupSetsBySession(filteredExerciseSets);
     const sessionTotals = Array.from(sessions.entries()).map(([sessionKey, sets]) => ({
       date: new Date(sessionKey),
       count: sets.reduce((sum, set) => sum + set.reps, 0),
     }));
     return sessionTotals.reduce((max, current) => (current.count > (max?.count ?? -1) ? current : max), sessionTotals[0]);
-  }, [history, selectedExercise]);
+  }, [filteredExerciseSets]);
 
   const bestPerfRepsWeight = useMemo(() => {
-    const exerciseSets = history.filter((s) => s.exerciseName === selectedExercise);
-    if (exerciseSets.length === 0) return null;
-    const bestSet = exerciseSets.sort((a, b) => {
+    if (filteredExerciseSets.length === 0) return null;
+    const bestSet = [...filteredExerciseSets].sort((a, b) => {
       if (b.weight !== a.weight) return b.weight - a.weight;
       return b.reps - a.reps;
     })[0];
     return bestSet ? { reps: bestSet.reps, weight: bestSet.weight, volume: bestSet.reps * bestSet.weight, date: new Date(bestSet.timestamp) } : null;
-  }, [history, selectedExercise]);
+  }, [filteredExerciseSets]);
 
   const best1RM = useMemo(() => {
-    if (!exerciseData) return null;
-    const exerciseSets = history.filter((s) => s.exerciseName === selectedExercise);
-    if (exerciseSets.length === 0) return null;
-    const oneRMs = exerciseSets.map((set) => ({
+    if (!exerciseData || filteredExerciseSets.length === 0) return null;
+    const oneRMs = filteredExerciseSets.map((set) => ({
       oneRM: calculate1RM(set.weight, set.reps),
       weight: set.weight,
       reps: set.reps,
     }));
     return oneRMs.reduce((max, current) => (current.oneRM > max.oneRM ? current : max));
-  }, [history, selectedExercise, exerciseData]);
+  }, [filteredExerciseSets, exerciseData]);
 
   const stats = useMemo(() => {
     if (chartData.length === 0) return null;
@@ -239,22 +342,29 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
       </div> */}
 
       {mostPracticedExercises.length > 0 && (
-        <div className="flex gap-1 flex-wrap items-center justify-between overflow-y-auto h-16 pr-2">
-          {mostPracticedExercises.map((exerciseName) => (
-            <button
-              key={exerciseName}
-              type="button"
-              onClick={() => setSelectedExercise(exerciseName)}
-              className={cn(
-                'px-2 py-1.5 rounded-md text-xs font-medium transition-all duration-200',
-                'border border-border/40 bg-muted/30 hover:bg-muted/60 hover:border-border/60',
-                'text-muted-foreground hover:text-foreground',
-                selectedExercise === exerciseName && 'bg-primary/10 border-primary/30 text-primary'
-              )}
-            >
-              <span className="text-ellipsis overflow-hidden max-w-[6rem] block truncate">{exerciseName}</span>
-            </button>
-          ))}
+        <div className="space-y-1">
+          <div className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground px-0.5">
+            <Star className="h-3 w-3 text-amber-500 fill-current" />
+            <span>Figures &amp; Exercices fréquents</span>
+          </div>
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 items-center">
+            {mostPracticedExercises.map((exerciseName) => (
+              <button
+                key={exerciseName}
+                type="button"
+                onClick={() => setSelectedExercise(exerciseName)}
+                className={cn(
+                  'px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200 shrink-0 cursor-pointer',
+                  'border border-border/50 bg-card hover:bg-accent hover:border-border',
+                  'text-muted-foreground hover:text-foreground',
+                  selectedExercise === exerciseName &&
+                    'bg-primary text-primary-foreground font-semibold border-primary shadow-xs'
+                )}
+              >
+                {exerciseName}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -264,9 +374,9 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
             variant="outline"
             role="combobox"
             aria-expanded={exerciseOpen}
-            className={cn('w-full justify-between h-12 text-base', !selectedExercise && 'text-muted-foreground')}
+            className={cn('w-full justify-between h-10 text-sm font-semibold rounded-xl', !selectedExercise && 'text-muted-foreground')}
           >
-            {selectedExercise || 'Select exercise...'}
+            <span className="truncate">{selectedExercise || 'Choisir un exercice...'}</span>
             <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
@@ -316,6 +426,206 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
         <p className="text-sm text-muted-foreground text-center py-8">Sélectionnez un exercice pour voir ses statistiques</p>
       ) : (
         <>
+          {/* Dynamic Variant Filter & Repartition KPI */}
+          {availableVariants.length > 0 && (
+            <Card className="border border-border/60 bg-gradient-to-br from-card via-card/80 to-primary/5 shadow-2xs overflow-hidden">
+              <CardContent className="p-3.5 space-y-3">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 text-muted-foreground uppercase tracking-wider text-[11px] font-bold">
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    Variantes {selectedEquipment !== 'all' ? `[${selectedEquipment}]` : ''} ({availableVariants.length})
+                  </span>
+
+                  {selectedVariant !== 'all' ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVariant('all')}
+                      className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
+                    >
+                      Afficher tout
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground">
+                      Top : <strong className="text-foreground">{availableVariants[0].variant}</strong> ({availableVariants[0].percent}%)
+                    </span>
+                  )}
+                </div>
+
+                {/* Interactive Variant Filter Chips */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedVariant('all')}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all shrink-0 cursor-pointer',
+                      selectedVariant === 'all'
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'bg-muted/40 text-muted-foreground hover:bg-muted/80 hover:text-foreground border border-border/40'
+                    )}
+                  >
+                    Toutes ({filteredExerciseSets.length})
+                  </button>
+
+                  {availableVariants.map(({ variant, count, percent }) => {
+                    const isSelected = selectedVariant === variant;
+                    return (
+                      <button
+                        key={variant}
+                        type="button"
+                        onClick={() => setSelectedVariant(isSelected ? 'all' : variant)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-lg text-xs font-medium transition-all shrink-0 cursor-pointer flex items-center gap-1.5 border',
+                          isSelected
+                            ? 'bg-primary text-primary-foreground font-semibold border-primary shadow-xs'
+                            : 'bg-muted/30 border-border/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                        )}
+                      >
+                        <span className="capitalize">{variant}</span>
+                        <span
+                          className={cn(
+                            'text-[10px] font-mono px-1 rounded',
+                            isSelected
+                              ? 'bg-primary-foreground/20 text-primary-foreground'
+                              : 'bg-muted text-primary font-bold'
+                          )}
+                        >
+                          {count} ({percent}%)
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Proportional Variant Repartition Progress Bar */}
+                {availableVariants.length > 1 && (
+                  <div className="space-y-1.5 pt-1 border-t border-border/40">
+                    <div className="h-2 w-full bg-muted/60 rounded-full overflow-hidden flex gap-0.5 p-0.5">
+                      {availableVariants.map(({ variant, percent }, idx) => {
+                        const colors = [
+                          'bg-primary',
+                          'bg-purple-500',
+                          'bg-amber-500',
+                          'bg-sky-500',
+                          'bg-rose-500',
+                          'bg-emerald-500',
+                        ];
+                        const color = colors[idx % colors.length];
+                        return (
+                          <div
+                            key={variant}
+                            className={cn('h-full rounded-full transition-all duration-300', color)}
+                            style={{ width: `${percent}%` }}
+                            title={`${variant}: ${percent}%`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Dynamic Equipment Filter & Repartition KPI */}
+          {availableEquipments.length > 1 && (
+            <Card className="border border-border/60 bg-gradient-to-br from-card via-card/80 to-primary/5 shadow-2xs overflow-hidden">
+              <CardContent className="p-3.5 space-y-3">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span className="flex items-center gap-1.5 text-muted-foreground uppercase tracking-wider text-[11px] font-bold">
+                    <Dumbbell className="h-3.5 w-3.5 text-primary" />
+                    Équipements {selectedVariant !== 'all' ? `[${selectedVariant}]` : ''} ({availableEquipments.length})
+                  </span>
+
+                  {selectedEquipment !== 'all' ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEquipment('all')}
+                      className="text-[11px] text-primary hover:underline font-semibold cursor-pointer"
+                    >
+                      Afficher tout
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground">
+                      Top : <strong className="text-foreground capitalize">{availableEquipments[0].equipment}</strong> ({availableEquipments[0].percent}%)
+                    </span>
+                  )}
+                </div>
+
+                {/* Interactive Equipment Filter Chips */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEquipment('all')}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all shrink-0 cursor-pointer',
+                      selectedEquipment === 'all'
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'bg-muted/40 text-muted-foreground hover:bg-muted/80 hover:text-foreground border border-border/40'
+                    )}
+                  >
+                    Tous ({filteredExerciseSets.length})
+                  </button>
+
+                  {availableEquipments.map(({ equipment, count, percent }) => {
+                    const isSelected = selectedEquipment === equipment;
+                    return (
+                      <button
+                        key={equipment}
+                        type="button"
+                        onClick={() => setSelectedEquipment(isSelected ? 'all' : equipment)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-lg text-xs font-medium transition-all shrink-0 cursor-pointer flex items-center gap-1.5 border',
+                          isSelected
+                            ? 'bg-primary text-primary-foreground font-semibold border-primary shadow-xs'
+                            : 'bg-muted/30 border-border/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                        )}
+                      >
+                        <span className="capitalize">{equipment}</span>
+                        <span
+                          className={cn(
+                            'text-[10px] font-mono px-1 rounded',
+                            isSelected
+                              ? 'bg-primary-foreground/20 text-primary-foreground'
+                              : 'bg-muted text-primary font-bold'
+                          )}
+                        >
+                          {count} ({percent}%)
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Proportional Equipment Repartition Progress Bar */}
+                {availableEquipments.length > 1 && (
+                  <div className="space-y-1.5 pt-1 border-t border-border/40">
+                    <div className="h-2 w-full bg-muted/60 rounded-full overflow-hidden flex gap-0.5 p-0.5">
+                      {availableEquipments.map(({ equipment, percent }, idx) => {
+                        const colors = [
+                          'bg-primary',
+                          'bg-sky-500',
+                          'bg-amber-500',
+                          'bg-purple-500',
+                          'bg-emerald-500',
+                          'bg-rose-500',
+                        ];
+                        const color = colors[idx % colors.length];
+                        return (
+                          <div
+                            key={equipment}
+                            className={cn('h-full rounded-full transition-all duration-300', color)}
+                            style={{ width: `${percent}%` }}
+                            title={`${equipment}: ${percent}%`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
           {stats && (
             <div className="space-y-4">
               <header className="flex items-center gap-2">
@@ -323,46 +633,71 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                 <h3 className="text-base font-medium">Statistiques de performance</h3>
               </header>
 
-              <div className="grid gap-3 grid-cols-2">
+              <div className="grid gap-2.5 grid-cols-2">
                 {bestPerfRepsWeight !== null && (
-                  <Card className="bg-gradient-to-br from-card to-card/50 border-border/50 py-0">
-                    <CardContent className="py-2 px-4">
-                      <p className="text-sm text-muted-foreground">Meilleure perf</p>
-                      <p className="text-2xl font-bold">
+                  <Card className="border border-border/60 bg-gradient-to-br from-card to-card/60 shadow-2xs">
+                    <CardContent className="p-3 space-y-1">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+                        <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-amber-500">
+                          <Trophy className="h-3 w-3" />
+                          Meilleure perf
+                        </span>
+                      </div>
+                      <p className="text-xl font-black text-foreground font-mono">
                         {formatReps(bestPerfRepsWeight.reps, selectedExercise)} × {formatWeight(bestPerfRepsWeight.weight, selectedExercise)}
                       </p>
-                      <p className="text-sm text-muted-foreground">{formatDate(bestPerfRepsWeight.date)}</p>
+                      <p className="text-[11px] text-muted-foreground">{formatDate(bestPerfRepsWeight.date)}</p>
                     </CardContent>
                   </Card>
                 )}
                 {best1RM !== null && (
-                  <Card className="bg-gradient-to-br from-card to-card/50 border-border/50 py-0">
-                    <CardContent className="py-2 px-4">
-                      <p className="text-sm text-muted-foreground">1RM Estimé</p>
-                      <p className="text-2xl font-bold">{formatWeight(best1RM.oneRM, selectedExercise)}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {formatReps(best1RM.reps, selectedExercise)} × {formatWeight(best1RM.weight, selectedExercise)}
+                  <Card className="border border-border/60 bg-gradient-to-br from-card to-card/60 shadow-2xs">
+                    <CardContent className="p-3 space-y-1">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+                        <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-primary">
+                          <Zap className="h-3 w-3" />
+                          1RM Estimé
+                        </span>
+                      </div>
+                      <p className="text-xl font-black text-primary font-mono">
+                        {formatWeight(best1RM.oneRM, selectedExercise)}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        via {formatReps(best1RM.reps, selectedExercise)} × {formatWeight(best1RM.weight, selectedExercise)}
                       </p>
                     </CardContent>
                   </Card>
                 )}
                 {maxRepsPerSet !== null && (
-                  <Card className="bg-gradient-to-br from-card to-card/50 border-border/50 py-0">
-                    <CardContent className="py-2 px-4">
-                      <p className="text-sm text-muted-foreground">{repType === 'time' ? 'Max Time/Set' : 'Max Reps/Set'}</p>
-                      <p className="text-2xl font-bold">
-                        {formatReps(maxRepsPerSet.count, selectedExercise)} x {formatWeight(maxRepsPerSet.weight, selectedExercise)}
+                  <Card className="border border-border/60 bg-gradient-to-br from-card to-card/60 shadow-2xs">
+                    <CardContent className="p-3 space-y-1">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+                        <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-orange-500">
+                          <Flame className="h-3 w-3" />
+                          {repType === 'time' ? 'Max Temps / Série' : 'Max Reps / Série'}
+                        </span>
+                      </div>
+                      <p className="text-xl font-black text-foreground font-mono">
+                        {formatReps(maxRepsPerSet.count, selectedExercise)}
+                        {maxRepsPerSet.weight > 0 ? ` @+${maxRepsPerSet.weight}kg` : ''}
                       </p>
-                      <p className="text-sm text-muted-foreground">{formatDate(new Date(maxRepsPerSet.date))}</p>
+                      <p className="text-[11px] text-muted-foreground">{formatDate(new Date(maxRepsPerSet.date))}</p>
                     </CardContent>
                   </Card>
                 )}
                 {maxPerSession !== null && (
-                  <Card className="bg-gradient-to-br from-card to-card/50 border-border/50 py-0">
-                    <CardContent className="py-2 px-4">
-                      <p className="text-sm text-muted-foreground">{repType === 'time' ? 'Max Time/Session' : 'Max Reps/Session'}</p>
-                      <p className="text-2xl font-bold">{formatReps(maxPerSession.count, selectedExercise)}</p>
-                      <p className="text-sm text-muted-foreground">{formatDate(maxPerSession.date)}</p>
+                  <Card className="border border-border/60 bg-gradient-to-br from-card to-card/60 shadow-2xs">
+                    <CardContent className="p-3 space-y-1">
+                      <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+                        <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-sky-500">
+                          <TrendingUp className="h-3 w-3" />
+                          {repType === 'time' ? 'Max Temps / Session' : 'Max Reps / Session'}
+                        </span>
+                      </div>
+                      <p className="text-xl font-black text-foreground font-mono">
+                        {formatReps(maxPerSession.count, selectedExercise)}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">{formatDate(maxPerSession.date)}</p>
                     </CardContent>
                   </Card>
                 )}

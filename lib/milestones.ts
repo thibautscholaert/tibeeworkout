@@ -18,6 +18,7 @@ export interface MilestoneDefinition {
   excludedVariants?: WorkoutVariant[];
   requiredExoVariant?: string;
   excludedExoVariants?: string[];
+  noExoVariant?: boolean;
   minWeight?: number;
   minReps?: number;
   iconSymbol: string;
@@ -37,10 +38,7 @@ export interface EvaluatedMilestone {
   progressPercent: number;
 }
 
-export const DIFFICULTY_META: Record<
-  SkillDifficulty,
-  { label: string; color: string; bgColor: string; borderColor: string; points: number }
-> = {
+export const DIFFICULTY_META: Record<SkillDifficulty, { label: string; color: string; bgColor: string; borderColor: string; points: number }> = {
   1: {
     label: 'Novice',
     color: 'text-emerald-500 dark:text-emerald-400',
@@ -78,10 +76,7 @@ export const DIFFICULTY_META: Record<
   },
 };
 
-export const HORIZON_META: Record<
-  SkillHorizon,
-  { label: string; badgeColor: string; description: string }
-> = {
+export const HORIZON_META: Record<SkillHorizon, { label: string; badgeColor: string; description: string }> = {
   court: {
     label: 'Court terme',
     badgeColor: 'bg-amber-500/10 text-amber-600 border-amber-500/30 dark:text-amber-400',
@@ -275,6 +270,7 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     difficulty: 5,
     horizon: 'long',
     exerciseNames: ['Planche'],
+    noExoVariant: true,
     excludedVariants: ['tuck', 'adv tuck', 'straddle', 'band assisted'],
     excludedExoVariants: ['bent arm'],
     minReps: 3,
@@ -395,6 +391,7 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     difficulty: 5,
     horizon: 'moyen',
     exerciseNames: ['Front lever'],
+    noExoVariant: true,
     excludedVariants: ['tuck', 'adv tuck', 'straddle', 'band assisted'],
     minReps: 3,
     iconSymbol: '👑',
@@ -407,6 +404,7 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     difficulty: 5,
     horizon: 'long',
     exerciseNames: ['Front lever'],
+    noExoVariant: true,
     excludedVariants: ['tuck', 'adv tuck', 'straddle', 'band assisted'],
     minReps: 5,
     iconSymbol: '👑',
@@ -419,9 +417,40 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     difficulty: 3,
     horizon: 'court',
     exerciseNames: ['Back lever'],
+    noExoVariant: true,
+    excludedVariants: ['tuck', 'adv tuck', 'straddle', 'band assisted'],
     minReps: 5,
     iconSymbol: '🔄',
     description: 'Corps aligné à l’horizontale en supination ou pronation.',
+  },
+  {
+    id: 'stat_back_lever_rings',
+    title: 'Back Lever anneaux 5s',
+    category: 'statics',
+    difficulty: 4,
+    horizon: 'court',
+    exerciseNames: ['Back lever'],
+    equipments: ['rings'],
+    noExoVariant: true,
+    excludedVariants: ['tuck', 'adv tuck', 'straddle', 'band assisted'],
+    minReps: 5,
+    iconSymbol: '⭕',
+    description: 'Back lever complet tenu 5s aux anneaux avec stabilisation.',
+  },
+  {
+    id: 'stat_back_lever_rings_supi',
+    title: 'Back Lever anneaux supi 5s',
+    category: 'statics',
+    difficulty: 5,
+    horizon: 'court',
+    exerciseNames: ['Back lever'],
+    equipments: ['rings'],
+    requiredVariants: ['supi'],
+    noExoVariant: true,
+    excludedVariants: ['tuck', 'adv tuck', 'straddle', 'band assisted'],
+    minReps: 5,
+    iconSymbol: '👑',
+    description: 'Maintien strict aux anneaux en supination complète (prise gymnique exigeante).',
   },
   {
     id: 'stat_vsit',
@@ -435,15 +464,29 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     description: 'Jambes montées au-delà de 45° par rapport à l’horizontale.',
   },
   {
+    id: 'stat_human_flag_progression',
+    title: 'Human Flag (progression / downward)',
+    category: 'statics',
+    difficulty: 3,
+    horizon: 'court',
+    exerciseNames: ['Human flag'],
+    requiredExoVariant: 'downward',
+    minReps: 3,
+    iconSymbol: '🚩',
+    description: 'Progression de drapeau en diagonale ou angle bas.',
+  },
+  {
     id: 'stat_human_flag_3',
     title: 'Human Flag hold 3s',
     category: 'statics',
     difficulty: 4,
     horizon: 'long',
     exerciseNames: ['Human flag'],
+    noExoVariant: true,
+    excludedExoVariants: ['downward', 'low', 'diagonal', 'tuck', 'straddle'],
     minReps: 3,
     iconSymbol: '🚩',
-    description: 'Maintien du drapeau humain à l’horizontale.',
+    description: 'Maintien du drapeau humain à l’horizontale stricte.',
   },
   {
     id: 'stat_human_flag_5',
@@ -452,9 +495,11 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     difficulty: 5,
     horizon: 'long',
     exerciseNames: ['Human flag'],
+    noExoVariant: true,
+    excludedExoVariants: ['downward', 'low', 'diagonal', 'tuck', 'straddle'],
     minReps: 5,
     iconSymbol: '👑',
-    description: 'Drapeau humain parfait maintenu 5 secondes.',
+    description: 'Drapeau humain parfait maintenu 5 secondes à l’horizontale.',
   },
 
   // ================= FORCE AUX ANNEAUX & TIRAGE (OAP / RINGS) =================
@@ -498,7 +543,7 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     id: 'pull_muscleup_rings',
     title: '1er Ring Muscle-Up',
     category: 'pull',
-    difficulty: 4,
+    difficulty: 3,
     horizon: 'moyen',
     exerciseNames: ['Ring muscle up', 'Muscle up'],
     equipments: ['rings'],
@@ -510,7 +555,7 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     id: 'rings_muscleup_5',
     title: '5 Ring Muscle-Ups',
     category: 'pull',
-    difficulty: 5,
+    difficulty: 4,
     horizon: 'moyen',
     exerciseNames: ['Ring muscle up', 'Muscle up'],
     equipments: ['rings'],
@@ -561,7 +606,7 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     id: 'pull_muscleup_bar',
     title: '1er Muscle-Up barre',
     category: 'pull',
-    difficulty: 3,
+    difficulty: 2,
     horizon: 'court',
     exerciseNames: ['Muscle up'],
     equipments: ['bar'],
@@ -573,7 +618,7 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
     id: 'pull_muscleup_5',
     title: '5 Muscle-Ups barre',
     category: 'pull',
-    difficulty: 4,
+    difficulty: 3,
     horizon: 'court',
     exerciseNames: ['Muscle up'],
     equipments: ['bar'],
@@ -747,9 +792,7 @@ export const CALISTHENICS_MILESTONES: MilestoneDefinition[] = [
 ];
 
 function isEligibleCandidate(def: MilestoneDefinition, set: WorkoutSet): boolean {
-  const matchesName = def.exerciseNames.some(
-    (name) => name.toLowerCase() === set.exerciseName.toLowerCase()
-  );
+  const matchesName = def.exerciseNames.some((name) => name.toLowerCase() === set.exerciseName.toLowerCase());
   if (!matchesName) return false;
 
   const setVariants = set.variants || [];
@@ -780,7 +823,12 @@ function isEligibleCandidate(def: MilestoneDefinition, set: WorkoutSet): boolean
     if (hasExcluded) return false;
   }
 
-  const setExo = (set.exoVariant || '').toLowerCase();
+  const setExo = (set.exoVariant || '').trim().toLowerCase();
+
+  // If definition forbids any exoVariant, reject any set with an exoVariant
+  if (def.noExoVariant && setExo.length > 0) {
+    return false;
+  }
 
   if (def.requiredExoVariant) {
     const reqExo = def.requiredExoVariant.toLowerCase();
@@ -811,9 +859,7 @@ function matchesCriteria(def: MilestoneDefinition, set: WorkoutSet): boolean {
 
 export function evaluateMilestones(history: WorkoutSet[]): EvaluatedMilestone[] {
   // Sort history chronologically (oldest to newest)
-  const sorted = [...history].sort(
-    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-  );
+  const sorted = [...history].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
   return CALISTHENICS_MILESTONES.map((def) => {
     let unlockedSet: WorkoutSet | undefined;
@@ -874,14 +920,8 @@ export function getMilestoneStats(evaluated: EvaluatedMilestone[]) {
   const unlocked = evaluated.filter((m) => m.status === 'unlocked');
   const locked = evaluated.filter((m) => m.status === 'locked');
 
-  const totalPoints = evaluated.reduce(
-    (sum, m) => sum + DIFFICULTY_META[m.definition.difficulty].points,
-    0
-  );
-  const earnedPoints = unlocked.reduce(
-    (sum, m) => sum + DIFFICULTY_META[m.definition.difficulty].points,
-    0
-  );
+  const totalPoints = evaluated.reduce((sum, m) => sum + DIFFICULTY_META[m.definition.difficulty].points, 0);
+  const earnedPoints = unlocked.reduce((sum, m) => sum + DIFFICULTY_META[m.definition.difficulty].points, 0);
 
   const percent = total > 0 ? Math.round((unlocked.length / total) * 100) : 0;
 
@@ -900,9 +940,7 @@ export function getMilestoneStats(evaluated: EvaluatedMilestone[]) {
     }
   });
 
-  const recentUnlocks = [...unlocked].sort(
-    (a, b) => (b.unlockedAt?.getTime() ?? 0) - (a.unlockedAt?.getTime() ?? 0)
-  );
+  const recentUnlocks = [...unlocked].sort((a, b) => (b.unlockedAt?.getTime() ?? 0) - (a.unlockedAt?.getTime() ?? 0));
 
   return {
     total,

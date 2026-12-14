@@ -1,6 +1,22 @@
 import { z } from 'zod';
 
-export const WORKOUT_VARIANTS = ['default', 'slow', 'explosive', 'tempo', 'negative', 'tuck', 'straddle', 'adv tuck', 'supi', 'prona', 'l-sit', 'band assisted', 'elevated'] as const;
+export const WORKOUT_VARIANTS = [
+  'default',
+  'slow',
+  'explosive',
+  'tempo',
+  'negative',
+  'tuck',
+  'adv tuck',
+  'one leg',
+  'straddle',
+  'half lay',
+  'supi',
+  'prona',
+  'l-sit',
+  'band assisted',
+  'elevated',
+] as const;
 export type WorkoutVariant = (typeof WORKOUT_VARIANTS)[number];
 
 export const WORKOUT_EQUIPMENT = ['floor', 'parallette', 'rings', 'bar', 'dumbbell', 'band', 'barbell', 'machine'] as const;

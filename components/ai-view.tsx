@@ -659,6 +659,7 @@ export function AiView() {
                 <option value="Straddle Front Lever">Straddle Front Lever (Court/Moyen terme - Niv. 4)</option>
                 <option value="Full Front Lever">Full Front Lever hold (Moyen/Long terme - Niv. 5)</option>
                 <option value="Force & Stabilité aux Anneaux">Force aux Anneaux / Ring dips & muscle-up (Court terme)</option>
+                <option value="Back Lever anneaux supination">Back Lever anneaux supi 5s (Niv. 5)</option>
                 <option value="One Arm Pull-Up (OAP)">One Arm Pull-Up (OAP) (Long terme - Niv. 5)</option>
                 <option value="Full Planche">Full Planche hold (Long terme - Niv. 5)</option>
                 <option value="Full Planche Push-Up">Full Planche Push-Up (Long terme - Niv. 5)</option>
