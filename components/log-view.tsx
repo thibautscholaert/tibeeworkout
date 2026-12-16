@@ -3,6 +3,7 @@
 import { deleteWorkoutCombo, deleteWorkoutSet, saveWorkoutSet } from '@/app/actions';
 import { ChronoIndicator } from '@/components/chrono-indicator';
 import { ComboForm } from '@/components/combo-form';
+import { ExerciseSparkline } from '@/components/exercise-sparkline';
 import { ExerciseTutorials } from '@/components/exercise-tutorials';
 import { NotesForm } from '@/components/notes-form';
 import { QuickAiPopin } from '@/components/quick-ai-popin';
@@ -27,12 +28,16 @@ import {
   type RestAlertState,
 } from '@/lib/chrono';
 import { copySessionToClipboard } from '@/lib/clipboard-utils';
+import { getDynamicShortcuts } from '@/lib/dynamic-shortcuts';
 import { EXERCISES, getDefaultEquipment } from '@/lib/exercises';
 import { useReactFormPersistence } from '@/lib/form-persistence';
+import { HAPTIC_PATTERNS, vibrate } from '@/lib/haptics';
 import { setFormSchema, WORKOUT_EQUIPMENT, WORKOUT_VARIANTS, WorkoutEquipment, WorkoutVariant, type SetFormData } from '@/lib/schemas';
+import { getSmartExerciseDefaults } from '@/lib/smart-defaults';
 import { getWithTTL, setWithTTL } from '@/lib/storage';
 import { getTodaySession, groupTodaySession } from '@/lib/today-session';
 import type { WorkoutSet } from '@/lib/types';
+import { useWakeLock } from '@/lib/use-wake-lock';
 import { areSameVariants, cn, formatReps, formatWeight, roundToNearest5 } from '@/lib/utils';
 import { useWorkout } from '@/lib/workout-context';
 import { getWorkoutSuggestions, isWarmupSet } from '@/lib/workout-suggestions';
@@ -57,6 +62,7 @@ import {
   Search,
   SkipForward,
   Star,
+  Sun,
   Target,
   TargetIcon,
   Timer,
@@ -314,6 +320,9 @@ export function LogView() {
   const [comboToDelete, setComboToDelete] = useState<{ comboId: string; name: string; count: number } | null>(null);
   const [isDeletingCombo, setIsDeletingCombo] = useState(false);
 
+  // Maintien de l'écran allumé pendant la séance (Screen Wake Lock API)
+  const { isSupported: isWakeLockSupported, isActive: isWakeLockActive, toggle: toggleWakeLock } = useWakeLock();
+
   // Load selected program/day from localStorage on mount
   useEffect(() => {
     const storedProgramTitle = getWithTTL<string>('selectedProgram');
@@ -462,6 +471,7 @@ export function LogView() {
         updatedAlert = markRestAlertNotified(updatedAlert, alertIndex);
         setRestAlert(updatedAlert);
         ringAlert(); // Un bip aigu d'un quart de seconde
+        vibrate(alertIndex === 0 ? HAPTIC_PATTERNS.restMin : HAPTIC_PATTERNS.restMax);
         toast.warning(alertIndex === 0 ? 'Temps de repos minimum atteint' : 'Temps de repos maximum atteint', {
           description: `${updatedAlert.exerciseName} • ${formatRestSeconds(updatedAlert.restSecondsRange[alertIndex])}`,
           duration: 10000,
@@ -668,7 +678,8 @@ export function LogView() {
     defaultValues: {
       exerciseName: 'Pull up',
       variants: [],
-      equipment: 'floor',
+      exoVariant: undefined,
+      equipment: 'bar',
       weight: 0,
       reps: 0,
     },
@@ -711,13 +722,23 @@ export function LogView() {
   const handleExerciseSelect = (exerciseName: string) => {
     if (exerciseName === selectedExercise) return;
 
-    reset((currentValues) => ({
-      ...currentValues,
-      exerciseName,
-      equipment: getDefaultEquipment(exerciseName),
-      variants: [],
-      exoVariant: undefined,
-    }));
+    // Détermination intelligente du poids, des répétitions, de l'équipement et des variantes
+    // en fonction de la séance en cours ou de la dernière séance passée
+    const defaults = getSmartExerciseDefaults(exerciseName, todaySession, history);
+
+    const targetExerciseData = EXERCISES.find((ex) => ex.name.toLowerCase() === exerciseName.toLowerCase());
+
+    // Valider que l'exoVariant suggéré appartient bien aux variantes autorisées de cet exercice
+    const safeExoVariant = defaults.exoVariant && targetExerciseData?.exoVariants?.includes(defaults.exoVariant) ? defaults.exoVariant : undefined;
+
+    setValue('exerciseName', exerciseName, { shouldDirty: true, shouldValidate: true });
+    setValue('equipment', defaults.equipment, { shouldDirty: true, shouldValidate: true });
+    setValue('variants', defaults.variants, { shouldDirty: true, shouldValidate: true });
+    setValue('exoVariant', safeExoVariant, { shouldDirty: true, shouldValidate: true });
+    setValue('weight', defaults.weight, { shouldDirty: true, shouldValidate: true });
+    setValue('reps', defaults.reps, { shouldDirty: true, shouldValidate: true });
+
+    vibrate(HAPTIC_PATTERNS.light);
   };
 
   const note = useMemo(() => {
@@ -752,6 +773,11 @@ export function LogView() {
   const setPreviewWeight = watchedValues.weight ?? 0;
   const setPreviewReps = watchedValues.reps ?? 0;
   const isSetPreviewBodyweight = Boolean(selectedExerciseData?.bodyweight && setPreviewWeight === 0);
+
+  // Raccourcis dynamiques de poids et reps basés sur l'historique réel
+  const dynamicShortcuts = useMemo(() => {
+    return getDynamicShortcuts(selectedExercise, history, setPreviewWeight);
+  }, [selectedExercise, history, setPreviewWeight]);
   const setPreviewRepsLabel = (reps: number) => {
     return selectedExerciseData?.repType === 'time'
       ? selectedExerciseData.repTypeUnit === 'minute'
@@ -884,6 +910,7 @@ export function LogView() {
     try {
       const timestamp = new Date();
       await saveWorkoutSet({ ...data, timestamp });
+      vibrate(HAPTIC_PATTERNS.success);
       fetchHistory(true);
       toast.success(`${data.exerciseName} set logged successfully!`);
 
@@ -945,15 +972,40 @@ export function LogView() {
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-md pb-2 pt-1 border-b border-border/40">
         <div className="flex items-center justify-between my-1">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight">Log Workout</h1>
-            <p className="text-xs text-muted-foreground">
-              {new Date().toLocaleDateString('fr-FR', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </p>
+            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+              Log Workout
+              {isWakeLockSupported && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    vibrate(HAPTIC_PATTERNS.light);
+                    toggleWakeLock();
+                  }}
+                  className={cn(
+                    'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium transition-all cursor-pointer border',
+                    isWakeLockActive
+                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 shadow-xs'
+                      : 'text-muted-foreground/70 hover:text-foreground hover:bg-muted border-transparent'
+                  )}
+                  title={
+                    isWakeLockActive ? 'Écran maintenu allumé (cliquer pour désactiver)' : "Maintien de l'écran désactivé (cliquer pour activer)"
+                  }
+                >
+                  <Sun className={cn('h-3 w-3', isWakeLockActive ? 'text-amber-500 fill-amber-500 animate-pulse' : '')} />
+                  {/* <span>{isWakeLockActive ? 'Écran actif' : 'Veille'}</span> */}
+                </button>
+              )}
+            </h1>
+            <div className="text-xs text-muted-foreground">
+              <span>
+                {new Date().toLocaleDateString('fr-FR', {
+                  weekday: 'long',
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                })}
+              </span>
+            </div>
           </div>
           <ChronoIndicator />
         </div>
@@ -1431,35 +1483,29 @@ export function LogView() {
                   className="h-10 text-lg font-semibold text-center"
                   {...register('weight', { valueAsNumber: true })}
                 />
-                <div className="flex items-center gap-1 justify-center pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setValue('weight', 0, { shouldDirty: true, shouldValidate: true })}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
-                  >
-                    BW
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setValue('weight', Math.max(0, (watch('weight') || 0) - 2.5), { shouldDirty: true, shouldValidate: true })}
-                    className="text-[10px] px-1 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
-                  >
-                    -2.5
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setValue('weight', (watch('weight') || 0) + 2.5, { shouldDirty: true, shouldValidate: true })}
-                    className="text-[10px] px-1 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
-                  >
-                    +2.5
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setValue('weight', (watch('weight') || 0) + 5, { shouldDirty: true, shouldValidate: true })}
-                    className="text-[10px] px-1 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
-                  >
-                    +5
-                  </button>
+                <div className="flex items-center gap-1 justify-center pt-1 flex-wrap">
+                  {dynamicShortcuts.weightShortcuts.map((sc) => {
+                    const isSelected = (watch('weight') ?? 0) === sc.value;
+                    return (
+                      <button
+                        key={`${sc.label}-${sc.value}`}
+                        type="button"
+                        onClick={() => {
+                          vibrate(HAPTIC_PATTERNS.light);
+                          setValue('weight', sc.value, { shouldDirty: true, shouldValidate: true });
+                        }}
+                        className={cn(
+                          'text-[10px] px-1.5 py-0.5 rounded font-semibold transition-all cursor-pointer border',
+                          isSelected
+                            ? 'bg-primary text-primary-foreground border-primary shadow-xs scale-105'
+                            : 'bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border-border/40'
+                        )}
+                        title={sc.isBW ? 'Poids du corps (0 kg)' : `${sc.value} kg`}
+                      >
+                        {sc.label}
+                      </button>
+                    );
+                  })}
                 </div>
                 {errors.weight && <p className="text-sm text-destructive">{errors.weight.message}</p>}
               </div>
@@ -1476,35 +1522,29 @@ export function LogView() {
                   className="h-10 text-lg font-semibold text-center"
                   {...register('reps', { valueAsNumber: true })}
                 />
-                <div className="flex items-center gap-1 justify-center pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setValue('reps', Math.max(1, (watch('reps') || 1) - 1), { shouldDirty: true, shouldValidate: true })}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
-                  >
-                    -1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setValue('reps', (watch('reps') || 0) + 1, { shouldDirty: true, shouldValidate: true })}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
-                  >
-                    +1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setValue('reps', (watch('reps') || 0) + 2, { shouldDirty: true, shouldValidate: true })}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
-                  >
-                    +2
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setValue('reps', (watch('reps') || 0) + 5, { shouldDirty: true, shouldValidate: true })}
-                    className="text-[10px] px-1.5 py-0.5 rounded bg-muted/60 hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
-                  >
-                    +5
-                  </button>
+                <div className="flex items-center gap-1 justify-center pt-1 flex-wrap">
+                  {dynamicShortcuts.repShortcuts.map((sc) => {
+                    const isSelected = (watch('reps') ?? 0) === sc.value;
+                    return (
+                      <button
+                        key={`${sc.label}-${sc.value}`}
+                        type="button"
+                        onClick={() => {
+                          vibrate(HAPTIC_PATTERNS.light);
+                          setValue('reps', sc.value, { shouldDirty: true, shouldValidate: true });
+                        }}
+                        className={cn(
+                          'text-[10px] px-1.5 py-0.5 rounded font-semibold transition-all cursor-pointer border',
+                          isSelected
+                            ? 'bg-primary text-primary-foreground border-primary shadow-xs scale-105'
+                            : 'bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border-border/40'
+                        )}
+                        title={`${sc.value} ${selectedExerciseData?.repType === 'time' ? 'secondes' : 'reps'}`}
+                      >
+                        {sc.label}
+                      </button>
+                    );
+                  })}
                 </div>
                 {errors.reps && <p className="text-sm text-destructive">{errors.reps.message}</p>}
               </div>
@@ -1635,7 +1675,9 @@ export function LogView() {
                         aria-expanded={exoVariantOpen}
                         className="h-10 w-full justify-between px-2 text-sm font-semibold"
                       >
-                        <span className="truncate">{selectedExoVariant || 'Aucune'}</span>
+                        <span className="truncate">
+                          {selectedExoVariant && selectedExerciseData.exoVariants.includes(selectedExoVariant) ? selectedExoVariant : 'Aucune'}
+                        </span>
                         <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
@@ -1666,6 +1708,30 @@ export function LogView() {
                 </div>
               ) : null}
             </div>
+
+            {/* Mini-Graphique Sparkline de progression adapté Callisthénie */}
+            {selectedExercise && (
+              <ExerciseSparkline
+                exerciseName={selectedExercise}
+                history={history}
+                selectedVariants={selectedVariants}
+                selectedExoVariant={selectedExoVariant}
+                currentWeight={setPreviewWeight}
+                onSelectPerf={(weight, reps, variants, exoVariant) => {
+                  vibrate(HAPTIC_PATTERNS.light);
+                  setValue('weight', roundToNearest5(weight));
+                  setTargetWeight(roundToNearest5(weight));
+                  setValue('reps', reps);
+                  setTargetReps(reps);
+                  if (variants && variants.length > 0) {
+                    setValue('variants', variants, { shouldDirty: true, shouldValidate: true });
+                  }
+                  if (exoVariant !== undefined) {
+                    setValue('exoVariant', exoVariant, { shouldDirty: true, shouldValidate: true });
+                  }
+                }}
+              />
+            )}
 
             {/* Quick Add Button */}
             <Button

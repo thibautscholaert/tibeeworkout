@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 export const WORKOUT_VARIANTS = [
-  'default',
   'slow',
   'explosive',
   'tempo',
@@ -16,6 +15,7 @@ export const WORKOUT_VARIANTS = [
   'l-sit',
   'band assisted',
   'elevated',
+  'default',
 ] as const;
 export type WorkoutVariant = (typeof WORKOUT_VARIANTS)[number];
 

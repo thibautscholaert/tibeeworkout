@@ -1,6 +1,7 @@
 'use client';
 
 import { CHRONO_STATE_EVENT, ChronoState, getChronoElapsed, readChronoState, type RestAlertState } from '@/lib/chrono';
+import { HAPTIC_PATTERNS, vibrate } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 import { Bed, Check, ChevronUp, Flame, Plus, X } from 'lucide-react';
 import React, { memo, useEffect, useRef, useState } from 'react';
@@ -156,6 +157,7 @@ export const StickyRestTime = memo(function StickyRestTime({ restAlert, onDismis
       <div
         onClick={() => {
           if (isCollapsed) {
+            vibrate(HAPTIC_PATTERNS.light);
             setIsExpandedManually(true);
           }
         }}
@@ -230,6 +232,7 @@ export const StickyRestTime = memo(function StickyRestTime({ restAlert, onDismis
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  vibrate(HAPTIC_PATTERNS.light);
                   onAddSeconds(30);
                 }}
                 className="px-1.5 py-1 rounded-md text-[10px] font-mono font-medium text-muted-foreground hover:text-foreground hover:bg-muted/80 border border-border/40 transition-colors cursor-pointer"
@@ -244,6 +247,7 @@ export const StickyRestTime = memo(function StickyRestTime({ restAlert, onDismis
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  vibrate(HAPTIC_PATTERNS.light);
                   onDismiss();
                 }}
                 className="p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted/80 transition-colors cursor-pointer"
@@ -258,6 +262,7 @@ export const StickyRestTime = memo(function StickyRestTime({ restAlert, onDismis
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  vibrate(HAPTIC_PATTERNS.light);
                   setIsExpandedManually(false);
                 }}
                 className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
