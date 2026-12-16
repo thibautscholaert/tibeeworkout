@@ -357,8 +357,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                   'px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200 shrink-0 cursor-pointer',
                   'border border-border/50 bg-card hover:bg-accent hover:border-border',
                   'text-muted-foreground hover:text-foreground',
-                  selectedExercise === exerciseName &&
-                    'bg-primary text-primary-foreground font-semibold border-primary shadow-xs'
+                  selectedExercise === exerciseName && 'bg-primary text-primary-foreground font-semibold border-primary shadow-xs'
                 )}
               >
                 {exerciseName}
@@ -484,9 +483,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                         <span
                           className={cn(
                             'text-[10px] font-mono px-1 rounded',
-                            isSelected
-                              ? 'bg-primary-foreground/20 text-primary-foreground'
-                              : 'bg-muted text-primary font-bold'
+                            isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-primary font-bold'
                           )}
                         >
                           {count} ({percent}%)
@@ -501,14 +498,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                   <div className="space-y-1.5 pt-1 border-t border-border/40">
                     <div className="h-2 w-full bg-muted/60 rounded-full overflow-hidden flex gap-0.5 p-0.5">
                       {availableVariants.map(({ variant, percent }, idx) => {
-                        const colors = [
-                          'bg-primary',
-                          'bg-purple-500',
-                          'bg-amber-500',
-                          'bg-sky-500',
-                          'bg-rose-500',
-                          'bg-emerald-500',
-                        ];
+                        const colors = ['bg-primary', 'bg-purple-500', 'bg-amber-500', 'bg-sky-500', 'bg-rose-500', 'bg-emerald-500'];
                         const color = colors[idx % colors.length];
                         return (
                           <div
@@ -546,7 +536,8 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                     </button>
                   ) : (
                     <span className="text-[11px] text-muted-foreground">
-                      Top : <strong className="text-foreground capitalize">{availableEquipments[0].equipment}</strong> ({availableEquipments[0].percent}%)
+                      Top : <strong className="text-foreground capitalize">{availableEquipments[0].equipment}</strong> (
+                      {availableEquipments[0].percent}%)
                     </span>
                   )}
                 </div>
@@ -584,9 +575,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                         <span
                           className={cn(
                             'text-[10px] font-mono px-1 rounded',
-                            isSelected
-                              ? 'bg-primary-foreground/20 text-primary-foreground'
-                              : 'bg-muted text-primary font-bold'
+                            isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-primary font-bold'
                           )}
                         >
                           {count} ({percent}%)
@@ -601,14 +590,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                   <div className="space-y-1.5 pt-1 border-t border-border/40">
                     <div className="h-2 w-full bg-muted/60 rounded-full overflow-hidden flex gap-0.5 p-0.5">
                       {availableEquipments.map(({ equipment, percent }, idx) => {
-                        const colors = [
-                          'bg-primary',
-                          'bg-sky-500',
-                          'bg-amber-500',
-                          'bg-purple-500',
-                          'bg-emerald-500',
-                          'bg-rose-500',
-                        ];
+                        const colors = ['bg-primary', 'bg-sky-500', 'bg-amber-500', 'bg-purple-500', 'bg-emerald-500', 'bg-rose-500'];
                         const color = colors[idx % colors.length];
                         return (
                           <div
@@ -659,9 +641,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                           1RM Estimé
                         </span>
                       </div>
-                      <p className="text-xl font-black text-primary font-mono">
-                        {formatWeight(best1RM.oneRM, selectedExercise)}
-                      </p>
+                      <p className="text-xl font-black text-primary font-mono">{formatWeight(best1RM.oneRM, selectedExercise)}</p>
                       <p className="text-[11px] text-muted-foreground">
                         via {formatReps(best1RM.reps, selectedExercise)} × {formatWeight(best1RM.weight, selectedExercise)}
                       </p>
@@ -694,9 +674,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                           {repType === 'time' ? 'Max Temps / Session' : 'Max Reps / Session'}
                         </span>
                       </div>
-                      <p className="text-xl font-black text-foreground font-mono">
-                        {formatReps(maxPerSession.count, selectedExercise)}
-                      </p>
+                      <p className="text-xl font-black text-foreground font-mono">{formatReps(maxPerSession.count, selectedExercise)}</p>
                       <p className="text-[11px] text-muted-foreground">{formatDate(maxPerSession.date)}</p>
                     </CardContent>
                   </Card>

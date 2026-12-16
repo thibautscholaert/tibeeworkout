@@ -164,9 +164,7 @@ function formatProfileText(profile: Profile | null): string {
 }
 
 function formatMilestonesText(evaluated: EvaluatedMilestone[]): { unlockedText: string; targetsText: string } {
-  const unlocked = evaluated
-    .filter((m) => m.status === 'unlocked')
-    .sort((a, b) => (b.unlockedAt?.getTime() ?? 0) - (a.unlockedAt?.getTime() ?? 0));
+  const unlocked = evaluated.filter((m) => m.status === 'unlocked').sort((a, b) => (b.unlockedAt?.getTime() ?? 0) - (a.unlockedAt?.getTime() ?? 0));
 
   const HORIZON_ORDER: Record<string, number> = {
     court: 1,
@@ -208,13 +206,7 @@ function formatMilestonesText(evaluated: EvaluatedMilestone[]): { unlockedText: 
             const def = m.definition;
             const diff = DIFFICULTY_META[def.difficulty].label;
             const horizonLabel =
-              def.horizon === 'court'
-                ? '[COURT TERME] '
-                : def.horizon === 'moyen'
-                  ? '[MOYEN TERME] '
-                  : def.horizon === 'long'
-                    ? '[LONG TERME] '
-                    : '';
+              def.horizon === 'court' ? '[COURT TERME] ' : def.horizon === 'moyen' ? '[MOYEN TERME] ' : def.horizon === 'long' ? '[LONG TERME] ' : '';
             let current = 'Non commencé';
             if (m.currentBest) {
               current = `Record actuel: ${formatWeight(m.currentBest.weight, m.currentBest.set.exerciseName)} × ${m.currentBest.reps} (${m.progressPercent}%)`;
@@ -368,9 +360,7 @@ export function AiView() {
 
   const scheduleText =
     `[PLANNING DE LA SEMAINE (ENTRAÎNEMENT & REPOS)]\n` +
-    DAYS_OF_WEEK.map((d) => `- ${d.label} : ${schedule[d.key] === 'workout' ? '💪 Entraînement' : '💤 Repos'}`).join(
-      '\n'
-    ) +
+    DAYS_OF_WEEK.map((d) => `- ${d.label} : ${schedule[d.key] === 'workout' ? '💪 Entraînement' : '💤 Repos'}`).join('\n') +
     `\nTotal : ${workoutDaysCount} jours d'entraînement, ${restDaysCount} jours de repos.\n\n`;
 
   const dateHeader = `Nous sommes le ${new Date().toLocaleDateString('fr-FR', {
@@ -407,9 +397,7 @@ export function AiView() {
     `[PROFIL RAPIDE]\n${profileText}\n\n` +
     scheduleText +
     athleteRoadmapText +
-    (workoutPrograms.length > 0
-      ? `[PROGRAMME EN COURS]\n${formatProgramText(workoutPrograms[0])}\n\n`
-      : '') +
+    (workoutPrograms.length > 0 ? `[PROGRAMME EN COURS]\n${formatProgramText(workoutPrograms[0])}\n\n` : '') +
     `[SÉANCES RÉALISÉES CETTE SEMAINE (${isCurrentWeek ? 'Semaine en cours' : 'Semaine dernière'})]\n${weekText}\n\n` +
     `[OBJECTIFS EN COURS]\n${targetsText}\n\n` +
     `[DEMANDE D'AJUSTEMENT]\n` +
@@ -471,9 +459,7 @@ export function AiView() {
 
       {/* AI Model Switcher (Gemini vs ChatGPT - Compact) */}
       <div className="flex items-center justify-between px-3 py-1.5 rounded-xl border border-border/60 bg-muted/30">
-        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-          Plateforme IA
-        </span>
+        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Plateforme IA</span>
 
         <div className="flex items-center p-0.5 bg-background rounded-lg border border-border/60 shadow-2xs">
           <button
@@ -481,9 +467,7 @@ export function AiView() {
             onClick={() => handleProviderChange('gemini')}
             className={cn(
               'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-              provider === 'gemini'
-                ? 'bg-sky-500 text-white shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
+              provider === 'gemini' ? 'bg-sky-500 text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
             )}
           >
             <Sparkles className="h-3 w-3" />
@@ -495,9 +479,7 @@ export function AiView() {
             onClick={() => handleProviderChange('chatgpt')}
             className={cn(
               'flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
-              provider === 'chatgpt'
-                ? 'bg-emerald-500 text-white shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
+              provider === 'chatgpt' ? 'bg-emerald-500 text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
             )}
           >
             <Bot className="h-3 w-3" />
@@ -514,9 +496,7 @@ export function AiView() {
             <div className="flex items-center gap-1.5 text-primary">
               <span className="text-sm">💪</span>
               <span className="font-mono text-sm">{workoutDaysCount}j</span>
-              <span className="text-[11px] text-muted-foreground font-medium">
-                séance{workoutDaysCount > 1 ? 's' : ''}
-              </span>
+              <span className="text-[11px] text-muted-foreground font-medium">séance{workoutDaysCount > 1 ? 's' : ''}</span>
             </div>
 
             <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -528,10 +508,7 @@ export function AiView() {
 
           {/* Horizontal Proportion Gauge Bar */}
           <div className="h-2.5 w-full bg-muted/60 rounded-full overflow-hidden flex p-0.5 border border-border/40 gap-0.5">
-            <div
-              className="h-full bg-primary rounded-full transition-all duration-300"
-              style={{ width: `${(workoutDaysCount / 7) * 100}%` }}
-            />
+            <div className="h-full bg-primary rounded-full transition-all duration-300" style={{ width: `${(workoutDaysCount / 7) * 100}%` }} />
             <div
               className="h-full bg-muted-foreground/30 rounded-full transition-all duration-300"
               style={{ width: `${(restDaysCount / 7) * 100}%` }}
@@ -567,9 +544,7 @@ export function AiView() {
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <User className="h-4 w-4 text-amber-500" />
-          <span className="text-xs font-bold uppercase tracking-wide text-foreground">
-            Fiche Athlète &amp; Performances
-          </span>
+          <span className="text-xs font-bold uppercase tracking-wide text-foreground">Fiche Athlète &amp; Performances</span>
         </div>
 
         <ActionCard
@@ -588,9 +563,7 @@ export function AiView() {
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <Target className="h-4 w-4 text-primary" />
-          <span className="text-xs font-bold uppercase tracking-wide text-foreground">
-            Ajustements &amp; Programmation
-          </span>
+          <span className="text-xs font-bold uppercase tracking-wide text-foreground">Ajustements &amp; Programmation</span>
         </div>
 
         {/* 1. Ajustement Semaine Prochaine */}
@@ -634,12 +607,8 @@ export function AiView() {
                   <Zap className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-sm leading-tight text-foreground">
-                    Protocole pour débloquer un Skill
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Génère un protocole d'assistance et accessoires adapté à votre niveau.
-                  </p>
+                  <h3 className="font-semibold text-sm leading-tight text-foreground">Protocole pour débloquer un Skill</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Génère un protocole d'assistance et accessoires adapté à votre niveau.</p>
                 </div>
               </div>
             </div>
@@ -707,9 +676,7 @@ export function AiView() {
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <ClipboardList className="h-4 w-4 text-muted-foreground" />
-            <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-              Programmes Enregistrés
-            </span>
+            <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Programmes Enregistrés</span>
           </div>
 
           <div className="space-y-3">

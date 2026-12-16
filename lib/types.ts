@@ -50,17 +50,20 @@ export interface Program {
 }
 
 export interface ProgramSession {
+  id?: string;
   session: string;
   day: string;
   blocs: ProgramBloc[];
 }
 
 export interface ProgramBloc {
+  id?: string;
   name: string;
   exercises: ProgramExercise[];
 }
 
 export interface ProgramExercise {
+  id?: string;
   exerciseName: string;
   variants: WorkoutVariant[];
   exoVariant?: string;

@@ -40,38 +40,41 @@ export function NotesForm({ selectedExercise, note }: { selectedExercise: string
     reset();
   }, [reset]);
 
-  const onSubmit = useCallback(async (data: NoteFormData) => {
-    setIsSubmitting(true);
-    try {
-      const result = await saveNote({
-        ...data,
-        exerciseName: selectedExercise,
-        timestamp: new Date(),
-      });
+  const onSubmit = useCallback(
+    async (data: NoteFormData) => {
+      setIsSubmitting(true);
+      try {
+        const result = await saveNote({
+          ...data,
+          exerciseName: selectedExercise,
+          timestamp: new Date(),
+        });
 
-      if (result.success) {
-        toast.success('Note saved successfully!');
-        handleReset();
-        fetchNotes(true); // Force refresh to bypass cache
-      } else {
-        toast.error(result.error || 'Failed to save note');
+        if (result.success) {
+          toast.success('Note saved successfully!');
+          handleReset();
+          fetchNotes(true); // Force refresh to bypass cache
+        } else {
+          toast.error(result.error || 'Failed to save note');
+        }
+      } catch (error) {
+        console.error('Error saving note:', error);
+        toast.error('Failed to save note');
+      } finally {
+        setIsSubmitting(false);
       }
-    } catch (error) {
-      console.error('Error saving note:', error);
-      toast.error('Failed to save note');
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, [selectedExercise, handleReset, fetchNotes]);
-
-
+    },
+    [selectedExercise, handleReset, fetchNotes]
+  );
 
   return (
     <Card className="border-border/50">
       <CardContent className="p-2">
         <div className="flex items-center gap-2 mb-4">
           <NotebookIcon className="h-5 w-5 text-primary" />
-          <Label htmlFor="note" className="text-base font-semibold">{selectedExercise}</Label>
+          <Label htmlFor="note" className="text-base font-semibold">
+            {selectedExercise}
+          </Label>
         </div>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {/* Note Input */}
@@ -89,31 +92,16 @@ export function NotesForm({ selectedExercise, note }: { selectedExercise: string
 
           {/* Action Buttons */}
           <div className="flex gap-2">
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="flex items-center gap-2"
-            >
-              {isSubmitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
+            <Button type="submit" disabled={isSubmitting} className="flex items-center gap-2">
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               {isSubmitting ? 'Saving...' : 'Save Note'}
             </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleReset}
-              disabled={isSubmitting}
-            >
+            <Button type="button" variant="outline" onClick={handleReset} disabled={isSubmitting}>
               Clear
             </Button>
           </div>
         </form>
-
-
       </CardContent>
     </Card>
   );

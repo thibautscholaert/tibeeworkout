@@ -159,6 +159,26 @@ export function markRestAlertNotified(alert: RestAlertState, index: 0 | 1, now =
   return updatedAlert;
 }
 
+export function clearRestAlert() {
+  localStorage.removeItem(REST_ALERT_KEY);
+}
+
+export function extendRestAlert(alert: RestAlertState, extraSeconds: number): RestAlertState {
+  const extraMs = extraSeconds * 1000;
+  const updatedAlert: RestAlertState = {
+    ...alert,
+    restSecondsRange: [alert.restSecondsRange[0] + extraSeconds, alert.restSecondsRange[1] + extraSeconds],
+    targetElapsed: alert.targetElapsed + extraMs,
+    targetElapsedRange: [alert.targetElapsedRange[0] + extraMs, alert.targetElapsedRange[1] + extraMs],
+    dueAt: alert.dueAt + extraMs,
+    notifiedAt: null,
+    notifiedAtRange: [null, null],
+  };
+
+  localStorage.setItem(REST_ALERT_KEY, JSON.stringify(updatedAlert));
+  return updatedAlert;
+}
+
 export const MAX_CHRONO_DURATION_SECONDS = 7200; // 2 heures
 
 export function shouldResetChrono(elapsedSeconds: number): boolean {

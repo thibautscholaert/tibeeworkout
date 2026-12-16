@@ -8,7 +8,7 @@ async function testCronAPI() {
     // Test GET request (should return basic info)
     const getResponse = await fetch('http://localhost:3000/api/cron/sync', {
       headers: {
-        'Authorization': `Bearer ${process.env.CRON_SECRET || 'test-secret'}`,
+        Authorization: `Bearer ${process.env.CRON_SECRET || 'test-secret'}`,
       },
     });
     const getData = await getResponse.json();
@@ -19,7 +19,7 @@ async function testCronAPI() {
     const postResponse = await fetch('http://localhost:3000/api/cron/sync', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${process.env.CRON_SECRET || 'test-secret'}`,
+        Authorization: `Bearer ${process.env.CRON_SECRET || 'test-secret'}`,
       },
     });
 

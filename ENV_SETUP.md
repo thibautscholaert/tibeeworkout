@@ -5,6 +5,7 @@
 Add these environment variables to your Vercel project settings:
 
 ### GitHub Configuration
+
 ```bash
 GITHUB_TOKEN=ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  # GitHub personal access token
 GITHUB_REPO_OWNER=your-username                         # Repository owner
@@ -13,11 +14,13 @@ GITHUB_BRANCH=main                                      # Branch to update (opti
 ```
 
 ### Cron Security
+
 ```bash
 CRON_SECRET=your-secret-key-here                       # Secret for cron job authentication
 ```
 
 ### Existing Google Sheets Configuration (already required)
+
 ```bash
 GOOGLE_SERVICE_ACCOUNT_EMAIL=your-service-account@gserviceaccount.com
 GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n..."
@@ -67,12 +70,14 @@ curl -H "Authorization: Bearer your-secret-key" http://localhost:3000/api/cron/s
 ## File Output
 
 The API creates/updates:
+
 - Local backup: `data/workout-sync.json`
 - GitHub file: `data/workout-sync.json` in your repository
 
 ## Data Structure
 
 The synced data includes:
+
 - **History**: Last 20 workout sessions grouped by time
 - **Programs**: All workout programs from Google Sheets
 - **Profile**: User profile information

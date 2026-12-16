@@ -58,9 +58,7 @@ export function StatsGlobalSection({ history }: StatsGlobalSectionProps) {
             </div>
             <div className="p-2 rounded-lg bg-background/50 border border-border/40 shadow-2xs">
               <div className="text-base sm:text-lg font-black text-foreground font-mono truncate">
-                {globalKpis.totalVolume > 1000
-                  ? `${(globalKpis.totalVolume / 1000).toFixed(1)}t`
-                  : `${globalKpis.totalVolume.toLocaleString()}kg`}
+                {globalKpis.totalVolume > 1000 ? `${(globalKpis.totalVolume / 1000).toFixed(1)}t` : `${globalKpis.totalVolume.toLocaleString()}kg`}
               </div>
               <div className="text-[10px] text-muted-foreground font-medium">Tonnage</div>
             </div>
@@ -69,9 +67,7 @@ export function StatsGlobalSection({ history }: StatsGlobalSectionProps) {
               <div className="text-[10px] text-muted-foreground font-medium">Séries</div>
             </div>
             <div className="p-2 rounded-lg bg-background/50 border border-border/40 shadow-2xs">
-              <div className="text-base sm:text-lg font-black text-foreground font-mono">
-                {globalKpis.totalReps.toLocaleString()}
-              </div>
+              <div className="text-base sm:text-lg font-black text-foreground font-mono">{globalKpis.totalReps.toLocaleString()}</div>
               <div className="text-[10px] text-muted-foreground font-medium">Reps / Secs</div>
             </div>
           </div>
@@ -83,9 +79,7 @@ export function StatsGlobalSection({ history }: StatsGlobalSectionProps) {
         <div className="flex items-center justify-between px-0.5">
           <div className="flex items-center gap-1.5">
             <Calendar className="h-4 w-4 text-primary" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Consistance &amp; Heatmap
-            </h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Consistance &amp; Heatmap</h3>
           </div>
         </div>
 
@@ -105,9 +99,7 @@ export function StatsGlobalSection({ history }: StatsGlobalSectionProps) {
         <div className="flex items-center justify-between px-0.5">
           <div className="flex items-center gap-1.5">
             <PieChart className="h-4 w-4 text-primary" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Répartition du volume
-            </h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Répartition du volume</h3>
           </div>
         </div>
 
@@ -118,9 +110,7 @@ export function StatsGlobalSection({ history }: StatsGlobalSectionProps) {
             onClick={() => setActiveTab('categories')}
             className={cn(
               'py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer truncate',
-              activeTab === 'categories'
-                ? 'bg-background text-foreground shadow-xs font-bold'
-                : 'text-muted-foreground hover:text-foreground'
+              activeTab === 'categories' ? 'bg-background text-foreground shadow-xs font-bold' : 'text-muted-foreground hover:text-foreground'
             )}
           >
             Catégories
@@ -130,9 +120,7 @@ export function StatsGlobalSection({ history }: StatsGlobalSectionProps) {
             onClick={() => setActiveTab('tags')}
             className={cn(
               'py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer truncate',
-              activeTab === 'tags'
-                ? 'bg-background text-foreground shadow-xs font-bold'
-                : 'text-muted-foreground hover:text-foreground'
+              activeTab === 'tags' ? 'bg-background text-foreground shadow-xs font-bold' : 'text-muted-foreground hover:text-foreground'
             )}
           >
             Muscles &amp; Tags
@@ -142,9 +130,7 @@ export function StatsGlobalSection({ history }: StatsGlobalSectionProps) {
             onClick={() => setActiveTab('styles')}
             className={cn(
               'py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer truncate',
-              activeTab === 'styles'
-                ? 'bg-background text-foreground shadow-xs font-bold'
-                : 'text-muted-foreground hover:text-foreground'
+              activeTab === 'styles' ? 'bg-background text-foreground shadow-xs font-bold' : 'text-muted-foreground hover:text-foreground'
             )}
           >
             Styles

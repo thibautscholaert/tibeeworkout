@@ -9,28 +9,9 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { createRestAlert, getChronoElapsed, startChronoIfNeeded } from '@/lib/chrono';
 import { EXERCISES, getDefaultEquipment } from '@/lib/exercises';
-import {
-  WORKOUT_EQUIPMENT,
-  WORKOUT_VARIANTS,
-  type ComboExerciseItemData,
-  type WorkoutEquipment,
-  type WorkoutVariant,
-} from '@/lib/schemas';
+import { WORKOUT_EQUIPMENT, WORKOUT_VARIANTS, type ComboExerciseItemData, type WorkoutEquipment, type WorkoutVariant } from '@/lib/schemas';
 import { cn } from '@/lib/utils';
-import {
-  ArrowDown,
-  ArrowUp,
-  Bed,
-  Check,
-  ChevronDown,
-  Dumbbell,
-  Flame,
-  Layers,
-  Loader2,
-  Plus,
-  Trash2,
-  Zap,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, Bed, Check, ChevronDown, Dumbbell, Flame, Layers, Loader2, Plus, Trash2, Zap } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -76,10 +57,7 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedRounds, setCompletedRounds] = useState(0);
 
-  const [steps, setSteps] = useState<ComboStepState[]>([
-    createEmptyStep('L-sit hold'),
-    createEmptyStep('Handstand hold'),
-  ]);
+  const [steps, setSteps] = useState<ComboStepState[]>([createEmptyStep('L-sit hold'), createEmptyStep('Handstand hold')]);
 
   // Dynamic placeholder based on configured exercises
   const defaultComboTitle = useMemo(() => {
@@ -268,9 +246,7 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
                       <div className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/15 text-xs font-bold text-primary">
                         {index + 1}
                       </div>
-                      <span className="text-xs font-semibold text-muted-foreground uppercase">
-                        Étape {index + 1}
-                      </span>
+                      <span className="text-xs font-semibold text-muted-foreground uppercase">Étape {index + 1}</span>
                     </div>
 
                     <div className="flex items-center gap-1">
@@ -312,16 +288,9 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
 
                   {/* Exercise Selector */}
                   <div>
-                    <Popover
-                      open={step.selectorOpen}
-                      onOpenChange={(open) => updateStep(step.id, { selectorOpen: open })}
-                    >
+                    <Popover open={step.selectorOpen} onOpenChange={(open) => updateStep(step.id, { selectorOpen: open })}>
                       <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          role="combobox"
-                          className="w-full justify-between h-9 text-sm font-medium"
-                        >
+                        <Button variant="outline" role="combobox" className="w-full justify-between h-9 text-sm font-medium">
                           <span className="truncate">{step.exerciseName}</span>
                           <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                         </Button>
@@ -337,9 +306,7 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
                         </div>
                         <div className="max-h-[240px] overflow-y-auto p-1">
                           {filteredExercises.length === 0 ? (
-                            <p className="py-4 text-center text-xs text-muted-foreground">
-                              Aucun exercice trouvé
-                            </p>
+                            <p className="py-4 text-center text-xs text-muted-foreground">Aucun exercice trouvé</p>
                           ) : (
                             filteredExercises.map((exercise) => {
                               const isSelected = exercise.name.toLowerCase() === step.exerciseName.toLowerCase();
@@ -355,12 +322,7 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
                                   )}
                                 >
                                   <div className="flex items-center gap-2 truncate">
-                                    <Check
-                                      className={cn(
-                                        'h-3.5 w-3.5 shrink-0',
-                                        isSelected ? 'opacity-100 text-primary' : 'opacity-0'
-                                      )}
-                                    />
+                                    <Check className={cn('h-3.5 w-3.5 shrink-0', isSelected ? 'opacity-100 text-primary' : 'opacity-0')} />
                                     <span className="truncate">{exercise.name}</span>
                                   </div>
                                   <div className="flex items-center gap-1 shrink-0">
@@ -434,12 +396,7 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
                         className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
                       >
                         <span>Variantes {step.variants.length > 0 && `(${step.variants.length})`}</span>
-                        <ChevronDown
-                          className={cn(
-                            'h-3 w-3 transition-transform',
-                            step.variantsOpen && 'rotate-180'
-                          )}
-                        />
+                        <ChevronDown className={cn('h-3 w-3 transition-transform', step.variantsOpen && 'rotate-180')} />
                       </button>
 
                       {step.variants.length > 0 && (
@@ -469,9 +426,7 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
                               onClick={() => toggleVariant(step.id, variant)}
                               className={cn(
                                 'px-2 py-0.5 rounded text-[11px] transition-colors',
-                                active
-                                  ? 'bg-primary text-primary-foreground font-medium'
-                                  : 'bg-background hover:bg-accent text-muted-foreground'
+                                active ? 'bg-primary text-primary-foreground font-medium' : 'bg-background hover:bg-accent text-muted-foreground'
                               )}
                             >
                               {variant}
@@ -489,12 +444,7 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
       </div>
 
       {/* Add Step Button */}
-      <Button
-        type="button"
-        variant="outline"
-        onClick={addStep}
-        className="w-full border-dashed h-9 text-xs gap-1.5"
-      >
+      <Button type="button" variant="outline" onClick={addStep} className="w-full border-dashed h-9 text-xs gap-1.5">
         <Plus className="h-3.5 w-3.5" />
         Ajouter un exercice à l&apos;enchaînement
       </Button>
@@ -513,11 +463,7 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
       )}
 
       {/* Submit Button */}
-      <Button
-        type="submit"
-        disabled={isSubmitting}
-        className="w-full h-11 text-sm font-semibold gap-2 shadow-sm"
-      >
+      <Button type="submit" disabled={isSubmitting} className="w-full h-11 text-sm font-semibold gap-2 shadow-sm">
         {isSubmitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />

@@ -56,7 +56,7 @@ export function useNotes() {
 export function useExerciseNote(exerciseName: string) {
   const { notes, isLoading, error, fetchNotes } = useNotes();
 
-  const exerciseNote = notes.find(note => note.exerciseName === exerciseName);
+  const exerciseNote = notes.find((note) => note.exerciseName === exerciseName);
 
   return { note: exerciseNote, isLoading, error, fetchNotes };
 }

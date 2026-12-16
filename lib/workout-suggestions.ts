@@ -129,7 +129,11 @@ function normalizeDayName(day: string): string {
 }
 
 // Fonction pour obtenir les séries réalisées aujourd'hui par exercice
-function getExerciseVariantKey(exerciseName: string, variants: WorkoutVariant[] = [], equipment: WorkoutEquipment = getDefaultEquipment(exerciseName)) {
+function getExerciseVariantKey(
+  exerciseName: string,
+  variants: WorkoutVariant[] = [],
+  equipment: WorkoutEquipment = getDefaultEquipment(exerciseName)
+) {
   return `${exerciseName}\u0000${variants.join(',')}\u0000${equipment}`;
 }
 
@@ -212,7 +216,10 @@ export function getWorkoutSuggestions(
           const equipment = exercise.equipment || getDefaultEquipment(exercise.exerciseName);
           const exerciseKey = getExerciseVariantKey(exercise.exerciseName, variants, equipment);
           const allTimeSets = history.filter(
-            (set) => set.exerciseName === exercise.exerciseName && (set.variants || []) === variants && (set.equipment || getDefaultEquipment(set.exerciseName)) === equipment
+            (set) =>
+              set.exerciseName === exercise.exerciseName &&
+              (set.variants || []) === variants &&
+              (set.equipment || getDefaultEquipment(set.exerciseName)) === equipment
           );
           const allTimeBest = allTimeSets.reduce<any>((best, set) => {
             if (!best) return set;
@@ -228,7 +235,11 @@ export function getWorkoutSuggestions(
             const completedExerciseNames = selectedProgram.blocs
               .flatMap((b) => b.exercises)
               .filter((programExercise) => {
-                const key = getExerciseVariantKey(programExercise.exerciseName, programExercise.variants || [], programExercise.equipment || getDefaultEquipment(programExercise.exerciseName));
+                const key = getExerciseVariantKey(
+                  programExercise.exerciseName,
+                  programExercise.variants || [],
+                  programExercise.equipment || getDefaultEquipment(programExercise.exerciseName)
+                );
                 return isExerciseCompleted(programExercise, todayStats.get(key) || []);
               })
               .map((programExercise) => programExercise.exerciseName);

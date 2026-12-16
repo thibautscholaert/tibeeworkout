@@ -56,7 +56,10 @@ export const dataCache = DataCache.getInstance();
 
 // Auto-cleanup every 5 minutes
 if (typeof window !== 'undefined') {
-  setInterval(() => {
-    dataCache.cleanup();
-  }, 5 * 60 * 1000);
+  setInterval(
+    () => {
+      dataCache.cleanup();
+    },
+    5 * 60 * 1000
+  );
 }

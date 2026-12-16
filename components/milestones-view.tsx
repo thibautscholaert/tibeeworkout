@@ -43,8 +43,7 @@ export const SKILL_FAMILIES = [
   {
     id: 'handstand',
     label: 'Handstand & HSPU',
-    match: (m: EvaluatedMilestone) =>
-      m.definition.id.includes('hs_') || m.definition.id.includes('hspu') || m.definition.id.includes('oahs'),
+    match: (m: EvaluatedMilestone) => m.definition.id.includes('hs_') || m.definition.id.includes('hspu') || m.definition.id.includes('oahs'),
   },
   { id: 'front_lever', label: 'Front lever', match: (m: EvaluatedMilestone) => m.definition.id.includes('fl_') },
   { id: 'muscle_up', label: 'Muscle-up', match: (m: EvaluatedMilestone) => m.definition.id.includes('muscleup') },
@@ -56,8 +55,7 @@ export const SKILL_FAMILIES = [
   {
     id: 'dips_rings',
     label: 'Dips & Anneaux',
-    match: (m: EvaluatedMilestone) =>
-      m.definition.id.includes('dips') || m.definition.id.includes('rings_support'),
+    match: (m: EvaluatedMilestone) => m.definition.id.includes('dips') || m.definition.id.includes('rings_support'),
   },
   { id: 'back_lever', label: 'Back lever', match: (m: EvaluatedMilestone) => m.definition.id.includes('back_lever') },
   { id: 'human_flag', label: 'Human flag', match: (m: EvaluatedMilestone) => m.definition.id.includes('human_flag') },
@@ -119,9 +117,7 @@ export function MelistonesView() {
 
     categories.forEach((cat) => {
       if (selectedCategory !== 'all' && selectedCategory !== cat) return;
-      const list = filteredMilestones
-        .filter((m) => m.definition.category === cat)
-        .sort((a, b) => a.definition.difficulty - b.definition.difficulty);
+      const list = filteredMilestones.filter((m) => m.definition.category === cat).sort((a, b) => a.definition.difficulty - b.definition.difficulty);
 
       if (list.length > 0) {
         groups.push({ category: cat, milestones: list });
@@ -133,9 +129,7 @@ export function MelistonesView() {
 
   // Chronological timeline of unlocked skills (respects active filters)
   const timelineMilestones = useMemo(() => {
-    return filteredMilestones
-      .filter((m) => m.status === 'unlocked')
-      .sort((a, b) => (b.unlockedAt?.getTime() ?? 0) - (a.unlockedAt?.getTime() ?? 0));
+    return filteredMilestones.filter((m) => m.status === 'unlocked').sort((a, b) => (b.unlockedAt?.getTime() ?? 0) - (a.unlockedAt?.getTime() ?? 0));
   }, [filteredMilestones]);
 
   // Nearest locked targets sorted by user roadmap (court terme en premier !)
@@ -196,9 +190,7 @@ export function MelistonesView() {
                 <span className="text-3xl font-extrabold text-foreground">{stats.unlockedCount}</span>
                 <span className="text-sm font-semibold text-muted-foreground">/ {stats.total} figures débloquées</span>
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {stats.percent}% de l’arbre de compétences complété
-              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">{stats.percent}% de l’arbre de compétences complété</p>
             </div>
 
             <div className="flex flex-col items-end">
@@ -238,9 +230,7 @@ export function MelistonesView() {
                     isSelected ? 'ring-2 ring-primary ring-offset-1 font-semibold' : 'opacity-85 hover:opacity-100'
                   )}
                 >
-                  <span className={cn('text-[10px] font-bold leading-none truncate max-w-full', meta.color)}>
-                    {meta.label}
-                  </span>
+                  <span className={cn('text-[10px] font-bold leading-none truncate max-w-full', meta.color)}>{meta.label}</span>
                   <span className="text-xs font-extrabold mt-1 text-foreground">
                     {diffStats.unlocked}/{diffStats.total}
                   </span>
@@ -376,20 +366,12 @@ export function MelistonesView() {
 
             <div className="flex items-center gap-2">
               {selectedSkill !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedSkill('all')}
-                  className="text-xs text-primary hover:underline cursor-pointer"
-                >
+                <button type="button" onClick={() => setSelectedSkill('all')} className="text-xs text-primary hover:underline cursor-pointer">
                   Effacer figure
                 </button>
               )}
               {selectedDifficulty !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedDifficulty('all')}
-                  className="text-xs text-primary hover:underline cursor-pointer"
-                >
+                <button type="button" onClick={() => setSelectedDifficulty('all')} className="text-xs text-primary hover:underline cursor-pointer">
                   Effacer difficulté
                 </button>
               )}
@@ -453,7 +435,10 @@ export function MelistonesView() {
                           <div className="space-y-0.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <h3 className="font-bold text-sm text-foreground">{def.title}</h3>
-                              <Badge variant="outline" className={cn('text-[10px] h-4 px-1.5 font-bold', diffMeta.bgColor, diffMeta.color, diffMeta.borderColor)}>
+                              <Badge
+                                variant="outline"
+                                className={cn('text-[10px] h-4 px-1.5 font-bold', diffMeta.bgColor, diffMeta.color, diffMeta.borderColor)}
+                              >
                                 {diffMeta.label}
                               </Badge>
                             </div>
@@ -551,11 +536,17 @@ export function MelistonesView() {
                                   <h3 className={cn('font-bold text-sm leading-tight', isUnlocked ? 'text-foreground' : 'text-muted-foreground')}>
                                     {def.title}
                                   </h3>
-                                  <Badge variant="outline" className={cn('text-[10px] h-4 px-1.5 font-bold', diffMeta.bgColor, diffMeta.color, diffMeta.borderColor)}>
+                                  <Badge
+                                    variant="outline"
+                                    className={cn('text-[10px] h-4 px-1.5 font-bold', diffMeta.bgColor, diffMeta.color, diffMeta.borderColor)}
+                                  >
                                     {diffMeta.label}
                                   </Badge>
                                   {def.horizon && (
-                                    <Badge variant="outline" className={cn('text-[10px] h-4 px-1.5 font-semibold', HORIZON_META[def.horizon].badgeColor)}>
+                                    <Badge
+                                      variant="outline"
+                                      className={cn('text-[10px] h-4 px-1.5 font-semibold', HORIZON_META[def.horizon].badgeColor)}
+                                    >
                                       {HORIZON_META[def.horizon].label}
                                     </Badge>
                                   )}
@@ -597,7 +588,8 @@ export function MelistonesView() {
                                     <>
                                       Record actuel :{' '}
                                       <span className="font-semibold text-foreground font-mono">
-                                        {formatWeight(milestone.currentBest.weight, milestone.currentBest.set.exerciseName)} × {milestone.currentBest.reps}
+                                        {formatWeight(milestone.currentBest.weight, milestone.currentBest.set.exerciseName)} ×{' '}
+                                        {milestone.currentBest.reps}
                                       </span>
                                     </>
                                   ) : (
@@ -663,71 +655,74 @@ export function MelistonesView() {
           ) : (
             <div className="grid grid-cols-1 gap-2.5">
               {nextTargets.map((milestone) => {
-              const def = milestone.definition;
-              const diffMeta = DIFFICULTY_META[def.difficulty];
-              const catMeta = CATEGORY_META[def.category];
+                const def = milestone.definition;
+                const diffMeta = DIFFICULTY_META[def.difficulty];
+                const catMeta = CATEGORY_META[def.category];
 
-              return (
-                <Card key={def.id} className="border border-border/60 bg-card/60 shadow-xs hover:border-primary/40 transition-all">
-                  <CardContent className="p-3.5 space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-start gap-2.5">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground text-sm border border-border/50">
-                          {def.iconSymbol}
-                        </div>
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <h3 className="font-bold text-sm">{def.title}</h3>
-                            <Badge variant="outline" className={cn('text-[10px] h-4 px-1.5 font-bold', diffMeta.bgColor, diffMeta.color, diffMeta.borderColor)}>
-                              {diffMeta.label}
-                            </Badge>
-                            {def.horizon && (
-                              <Badge variant="outline" className={cn('text-[10px] h-4 px-1.5 font-semibold', HORIZON_META[def.horizon].badgeColor)}>
-                                {HORIZON_META[def.horizon].label}
-                              </Badge>
-                            )}
-                            <Badge variant="secondary" className="text-[10px] h-4 px-1.5">
-                              {catMeta.label}
-                            </Badge>
+                return (
+                  <Card key={def.id} className="border border-border/60 bg-card/60 shadow-xs hover:border-primary/40 transition-all">
+                    <CardContent className="p-3.5 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground text-sm border border-border/50">
+                            {def.iconSymbol}
                           </div>
-                          <p className="text-xs text-muted-foreground">{def.description}</p>
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h3 className="font-bold text-sm">{def.title}</h3>
+                              <Badge
+                                variant="outline"
+                                className={cn('text-[10px] h-4 px-1.5 font-bold', diffMeta.bgColor, diffMeta.color, diffMeta.borderColor)}
+                              >
+                                {diffMeta.label}
+                              </Badge>
+                              {def.horizon && (
+                                <Badge variant="outline" className={cn('text-[10px] h-4 px-1.5 font-semibold', HORIZON_META[def.horizon].badgeColor)}>
+                                  {HORIZON_META[def.horizon].label}
+                                </Badge>
+                              )}
+                              <Badge variant="secondary" className="text-[10px] h-4 px-1.5">
+                                {catMeta.label}
+                              </Badge>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{def.description}</p>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <span className="text-xs font-bold text-amber-500">+{diffMeta.points} pts</span>
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0">
-                        <span className="text-xs font-bold text-amber-500">+{diffMeta.points} pts</span>
+                      {/* Progress indicator */}
+                      <div className="space-y-1 bg-muted/30 rounded-md p-2 border border-border/40">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">
+                            {milestone.currentBest ? (
+                              <>
+                                Meilleur log :{' '}
+                                <span className="font-semibold text-foreground font-mono">
+                                  {formatWeight(milestone.currentBest.weight, milestone.currentBest.set.exerciseName)} × {milestone.currentBest.reps}
+                                </span>
+                              </>
+                            ) : (
+                              'Non commencé'
+                            )}
+                          </span>
+                          <span className="font-bold text-primary">{milestone.progressPercent}%</span>
+                        </div>
+                        <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-primary to-amber-500 rounded-full transition-all duration-300"
+                            style={{ width: `${Math.max(3, milestone.progressPercent)}%` }}
+                          />
+                        </div>
                       </div>
-                    </div>
-
-                    {/* Progress indicator */}
-                    <div className="space-y-1 bg-muted/30 rounded-md p-2 border border-border/40">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">
-                          {milestone.currentBest ? (
-                            <>
-                              Meilleur log :{' '}
-                              <span className="font-semibold text-foreground font-mono">
-                                {formatWeight(milestone.currentBest.weight, milestone.currentBest.set.exerciseName)} × {milestone.currentBest.reps}
-                              </span>
-                            </>
-                          ) : (
-                            'Non commencé'
-                          )}
-                        </span>
-                        <span className="font-bold text-primary">{milestone.progressPercent}%</span>
-                      </div>
-                      <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-primary to-amber-500 rounded-full transition-all duration-300"
-                          style={{ width: `${Math.max(3, milestone.progressPercent)}%` }}
-                        />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
           )}
         </div>
       )}

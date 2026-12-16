@@ -15,7 +15,11 @@ const QUICK_FEELINGS = [
   { id: 'fresh', label: '⚡ En pleine forme', promptText: 'Énergie au top, je peux envoyer du lourd.' },
   { id: 'neutral', label: '👌 Énergie normale', promptText: 'Niveau d’énergie normal.' },
   { id: 'tired', label: '💤 Début de fatigue', promptText: 'Je ressens la fatigue, privilégie du volume modéré ou accessoires.' },
-  { id: 'wrists', label: '⚠️ Poignets / Épaules chargés', promptText: 'Poignets ou épaules déjà bien sollicités, évite de surcharger la poussée lourde.' },
+  {
+    id: 'wrists',
+    label: '⚠️ Poignets / Épaules chargés',
+    promptText: 'Poignets ou épaules déjà bien sollicités, évite de surcharger la poussée lourde.',
+  },
   { id: 'hurry', label: '⏱️ Pressé (15-20 min max)', promptText: 'Je n’ai plus que 15 à 20 minutes disponibles.' },
 ] as const;
 
@@ -26,12 +30,7 @@ interface QuickAiPopinProps {
   workoutPrograms?: Program[];
 }
 
-export function QuickAiPopin({
-  todaySession,
-  selectedProgram,
-  selectedSession,
-  workoutPrograms = [],
-}: QuickAiPopinProps) {
+export function QuickAiPopin({ todaySession, selectedProgram, selectedSession, workoutPrograms = [] }: QuickAiPopinProps) {
   const [open, setOpen] = useState(false);
   const [selectedFeeling, setSelectedFeeling] = useState<string | null>(null);
   const [customNote, setCustomNote] = useState('');
@@ -176,9 +175,7 @@ export function QuickAiPopin({
                   <Sparkles className="h-4 w-4 text-primary fill-current" />
                   <Dialog.Title className="text-base font-bold">Coach IA · What's next ?</Dialog.Title>
                 </div>
-                <Dialog.Description className="text-xs text-muted-foreground">
-                  Ajustez votre séance en direct avec Gemini
-                </Dialog.Description>
+                <Dialog.Description className="text-xs text-muted-foreground">Ajustez votre séance en direct avec Gemini</Dialog.Description>
               </div>
 
               <Dialog.Close asChild>
@@ -191,9 +188,7 @@ export function QuickAiPopin({
             {/* Current Session Recap */}
             <div className="rounded-xl border border-border/60 bg-muted/40 p-3 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
-                  État actuel de la séance
-                </span>
+                <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">État actuel de la séance</span>
                 <Badge variant="outline" className="text-[10px] h-4 bg-primary/10 text-primary border-primary/20">
                   {todaySession.length} série{todaySession.length !== 1 ? 's' : ''} réalisée{todaySession.length !== 1 ? 's' : ''}
                 </Badge>
@@ -255,13 +250,7 @@ export function QuickAiPopin({
 
             {/* Prompt Actions */}
             <div className="flex items-center gap-2 pt-2 border-t border-border/50">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleCopy}
-                className="h-9 px-3 text-xs gap-1.5"
-              >
+              <Button type="button" variant="outline" size="sm" onClick={handleCopy} className="h-9 px-3 text-xs gap-1.5">
                 {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copied ? 'Copié' : 'Copier'}</span>
               </Button>

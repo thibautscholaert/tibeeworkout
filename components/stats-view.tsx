@@ -67,15 +67,9 @@ export function StatsView() {
     saveFormValues({ view, timeRange, customWeeks });
   }, [view, timeRange, customWeeks, saveFormValues]);
 
-  const filteredHistory = useMemo(
-    () => filterHistoryByRange(history, timeRange, customWeeks),
-    [history, timeRange, customWeeks]
-  );
+  const filteredHistory = useMemo(() => filterHistoryByRange(history, timeRange, customWeeks), [history, timeRange, customWeeks]);
 
-  const exerciseCount = useMemo(
-    () => new Set(filteredHistory.map((s) => s.exerciseName)).size,
-    [filteredHistory]
-  );
+  const exerciseCount = useMemo(() => new Set(filteredHistory.map((s) => s.exerciseName)).size, [filteredHistory]);
 
   if (isLoading) {
     return (
@@ -99,9 +93,7 @@ export function StatsView() {
         </div>
         <div className="space-y-1.5">
           <h2 className="text-xl font-bold tracking-tight">Aucune statistique disponible</h2>
-          <p className="text-xs text-muted-foreground max-w-sm">
-            Enregistrez quelques séries dans la vue Log pour observer votre progression.
-          </p>
+          <p className="text-xs text-muted-foreground max-w-sm">Enregistrez quelques séries dans la vue Log pour observer votre progression.</p>
         </div>
       </div>
     );
@@ -136,9 +128,7 @@ export function StatsView() {
               onClick={() => setTimeRange(opt.value)}
               className={cn(
                 'flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all cursor-pointer',
-                timeRange === opt.value
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                timeRange === opt.value ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
               )}
             >
               {opt.label}
@@ -149,9 +139,7 @@ export function StatsView() {
             onClick={() => setTimeRange('nw')}
             className={cn(
               'px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-              timeRange === 'nw'
-                ? 'bg-background text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
+              timeRange === 'nw' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
             )}
           >
             Perso
@@ -184,9 +172,7 @@ export function StatsView() {
           onClick={() => setView('global')}
           className={cn(
             'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-            view === 'global'
-              ? 'bg-background text-foreground shadow-xs font-bold'
-              : 'text-muted-foreground hover:text-foreground'
+            view === 'global' ? 'bg-background text-foreground shadow-xs font-bold' : 'text-muted-foreground hover:text-foreground'
           )}
         >
           <BarChart3 className="h-4 w-4 text-primary" />
@@ -198,9 +184,7 @@ export function StatsView() {
           onClick={() => setView('exercise')}
           className={cn(
             'flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-            view === 'exercise'
-              ? 'bg-background text-foreground shadow-xs font-bold'
-              : 'text-muted-foreground hover:text-foreground'
+            view === 'exercise' ? 'bg-background text-foreground shadow-xs font-bold' : 'text-muted-foreground hover:text-foreground'
           )}
         >
           <Dumbbell className="h-4 w-4 text-primary" />
@@ -209,17 +193,8 @@ export function StatsView() {
       </div>
 
       {/* Content Section */}
-      <motion.div
-        key={view}
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
-      >
-        {view === 'global' ? (
-          <StatsGlobalSection history={filteredHistory} />
-        ) : (
-          <StatsExerciseSection history={filteredHistory} />
-        )}
+      <motion.div key={view} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
+        {view === 'global' ? <StatsGlobalSection history={filteredHistory} /> : <StatsExerciseSection history={filteredHistory} />}
       </motion.div>
     </div>
   );

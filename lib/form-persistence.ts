@@ -97,13 +97,13 @@ export function useFormPersistence(formId: string, defaultValues: Record<string,
 
     // Add event listeners to all form fields
     const formElements = document.querySelectorAll('input, textarea, select');
-    formElements.forEach(element => {
+    formElements.forEach((element) => {
       element.addEventListener('input', handleFieldChange);
       element.addEventListener('change', handleFieldChange);
     });
 
     return () => {
-      formElements.forEach(element => {
+      formElements.forEach((element) => {
         element.removeEventListener('input', handleFieldChange);
         element.removeEventListener('change', handleFieldChange);
       });
@@ -113,7 +113,7 @@ export function useFormPersistence(formId: string, defaultValues: Record<string,
   return {
     clearForm: () => clearFormState(formId),
     getState: () => getFormState(formId),
-    saveField: (fieldName: string, value: any) => saveFormState(formId, fieldName, value)
+    saveField: (fieldName: string, value: any) => saveFormState(formId, fieldName, value),
   };
 }
 
@@ -140,6 +140,6 @@ export function useReactFormPersistence(formId: string, defaultValues: Record<st
   return {
     loadSavedValues,
     saveFormValues,
-    clearForm: () => clearFormState(formId)
+    clearForm: () => clearFormState(formId),
   };
 }

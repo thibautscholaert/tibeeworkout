@@ -8,7 +8,6 @@ export function PWARegister() {
       navigator.serviceWorker
         .register('/sw.js')
         .then((registration) => {
-
           // Vérifier les mises à jour
           registration.addEventListener('updatefound', () => {
             const newWorker = registration.installing;

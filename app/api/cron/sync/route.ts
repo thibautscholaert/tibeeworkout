@@ -62,7 +62,6 @@ async function updateGitHubFile(content: string, filename: string): Promise<bool
     console.log('repoOwner', repoOwner);
     console.log('repoName', repoName);
 
-
     if (!githubToken || !repoOwner || !repoName) {
       console.error('Missing GitHub configuration');
       return false;
@@ -128,13 +127,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-
     // Fetch all data
-    const [historyResult, programsResult, profileResult] = await Promise.all([
-      getWorkoutHistory(),
-      getPrograms(),
-      getProfile(),
-    ]);
+    const [historyResult, programsResult, profileResult] = await Promise.all([getWorkoutHistory(), getPrograms(), getProfile()]);
 
     const syncData: any = {
       lastSync: new Date().toISOString(),

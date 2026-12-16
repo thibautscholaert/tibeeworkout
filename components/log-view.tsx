@@ -6,6 +6,7 @@ import { ComboForm } from '@/components/combo-form';
 import { ExerciseTutorials } from '@/components/exercise-tutorials';
 import { NotesForm } from '@/components/notes-form';
 import { QuickAiPopin } from '@/components/quick-ai-popin';
+import { StickyRestTime } from '@/components/sticky-rest-time';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -15,7 +16,9 @@ import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
 import {
+  clearRestAlert,
   createRestAlert,
+  extendRestAlert,
   getChronoElapsed,
   markRestAlertNotified,
   readChronoState,
@@ -49,6 +52,7 @@ import {
   Loader2,
   NotebookIcon,
   PersonStandingIcon,
+  Play,
   Plus,
   Search,
   SkipForward,
@@ -151,77 +155,36 @@ type SetComparisonResult = {
   allTimeBest: WorkoutSet | null;
 };
 
-function RestTimeStatus({ restAlert, lastSet }: { restAlert: RestAlertState | null; lastSet: WorkoutSet | null }) {
+function InactiveRestBanner({ lastSet, onStartRest }: { lastSet: WorkoutSet | null; onStartRest: () => void }) {
   const [now, setNow] = useState(Date.now());
-  const [chronoElapsed, setChronoElapsed] = useState(0);
 
   useEffect(() => {
-    const updateTime = () => {
-      const currentNow = Date.now();
-      setNow(currentNow);
-      setChronoElapsed(getChronoElapsed(readChronoState(), currentNow));
-    };
-
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-
+    const update = () => setNow(Date.now());
+    const interval = setInterval(update, 5000);
     return () => clearInterval(interval);
   }, []);
 
-  if (!lastSet && !restAlert) return null;
+  if (!lastSet) return null;
 
-  const lastSetElapsed = lastSet ? now - new Date(lastSet.timestamp).getTime() : 0;
-  const restElapsedSeconds = restAlert ? Math.max(0, Math.floor((chronoElapsed - restAlert.startElapsed) / 1000)) : 0;
-  const restMaxSeconds = restAlert?.restSecondsRange[1] ?? 0;
-  const restProgress = restMaxSeconds > 0 ? Math.min(100, (restElapsedSeconds / restMaxSeconds) * 100) : 0;
-  const hasReachedMinRest = restAlert ? restElapsedSeconds >= restAlert.restSecondsRange[0] : false;
-  const hasReachedMaxRest = restAlert ? restElapsedSeconds >= restAlert.restSecondsRange[1] : false;
+  const elapsedMs = Math.max(0, now - new Date(lastSet.timestamp).getTime());
 
   return (
-    <div className="grid grid-cols-1 gap-2 py-2">
-      {/* <div className="rounded-lg border border-border/50 bg-muted/30 px-3 py-2">
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Timer className="h-3.5 w-3.5" />
-          Dernier log
-        </div>
-        <div className="mt-1 flex items-baseline justify-between gap-2">
-          <span className="truncate text-sm font-medium">{lastSet?.exerciseName ?? 'Aucune série'}</span>
-          <span className="font-mono text-lg font-semibold text-primary">{formatDuration(lastSetElapsed)}</span>
-        </div>
-      </div> */}
-
-      <div className="rounded-lg border border-border/50 bg-muted/30 px-3 py-2">
-        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Bed className="h-3.5 w-3.5" />
-            Rest time
-          </span>
-          {restAlert && <span>{formatRestSecondsRange(restAlert.restSecondsRange)}</span>}
-        </div>
-        {restAlert ? (
-          <>
-            <div className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="truncate text-sm font-medium">{restAlert.exerciseName}</span>
-              <span
-                className={cn(
-                  'font-mono text-lg font-semibold',
-                  hasReachedMaxRest ? 'text-destructive' : hasReachedMinRest ? 'text-green-600' : 'text-primary'
-                )}
-              >
-                {formatDuration(restElapsedSeconds * 1000)}
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
-              <div
-                className={cn('h-full transition-all', hasReachedMaxRest ? 'bg-destructive' : hasReachedMinRest ? 'bg-green-600' : 'bg-primary')}
-                style={{ width: `${restProgress}%` }}
-              />
-            </div>
-          </>
-        ) : (
-          <div className="mt-1 text-sm font-medium text-muted-foreground">Aucun repos actif</div>
-        )}
-      </div>
+    <div className="flex items-center justify-between rounded-lg border border-border/40 bg-muted/20 px-3 py-1.5 text-xs text-muted-foreground my-2">
+      <span className="flex items-center gap-1.5 truncate">
+        <Bed className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <span className="truncate">
+          Dernier log : <strong className="font-medium text-foreground">{lastSet.exerciseName}</strong> ({formatDuration(elapsedMs)})
+        </span>
+      </span>
+      <button
+        type="button"
+        onClick={onStartRest}
+        className="inline-flex items-center gap-1 text-primary hover:text-primary/80 font-medium px-2 py-0.5 rounded-md hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
+        title="Démarrer le repos"
+      >
+        <Play className="h-3 w-3 fill-current" />
+        <span>Repos</span>
+      </button>
     </div>
   );
 }
@@ -873,6 +836,36 @@ export function LogView() {
     setTargetReps(defaultTargetReps);
   }, [selectedExercise, best1RM, selectedExerciseData, bestPerfRepsWeight]);
 
+  // Actions pour le composant Sticky Rest Time
+  const handleDismissRest = useCallback(() => {
+    clearRestAlert();
+    setRestAlert(null);
+    toast.info('Repos terminé');
+  }, []);
+
+  const handleAddRestSeconds = useCallback((extraSeconds = 30) => {
+    setRestAlert((current) => {
+      if (!current) return null;
+      const updated = extendRestAlert(current, extraSeconds);
+      toast.info(`Repos prolongé de +${extraSeconds}s`);
+      return updated;
+    });
+  }, []);
+
+  const handleStartManualRest = useCallback(
+    (seconds?: number) => {
+      const now = Date.now();
+      startChronoIfNeeded(now);
+      const startElapsed = getChronoElapsed(readChronoState(), now);
+      const targetRange: [number, number] = seconds ? [seconds, seconds] : selectedExerciseData?.restSecondsRange || [90, 120];
+      const name = selectedExerciseData?.name || lastLoggedSet?.exerciseName || 'Repos';
+      const alert = createRestAlert(name, targetRange, startElapsed, now);
+      setRestAlert(alert);
+      toast.info(`Repos démarré : ${name}`);
+    },
+    [selectedExerciseData, lastLoggedSet]
+  );
+
   const filteredExercises = useMemo(() => {
     let exercises = EXERCISES;
     if (searchQuery) {
@@ -949,7 +942,7 @@ export function LogView() {
       />
 
       {/* Header */}
-      <div className="sticky top-0 z-10 bg-background">
+      <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-md pb-2 pt-1 border-b border-border/40">
         <div className="flex items-center justify-between my-1">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold tracking-tight">Log Workout</h1>
@@ -964,11 +957,13 @@ export function LogView() {
           </div>
           <ChronoIndicator />
         </div>
-
-        <Separator className="my-3" />
       </div>
 
-      <RestTimeStatus restAlert={restAlert} lastSet={lastLoggedSet} />
+      {/* Sticky Rest Time Indicator with colored Donut */}
+      {restAlert && <StickyRestTime restAlert={restAlert} onDismiss={handleDismissRest} onAddSeconds={handleAddRestSeconds} />}
+
+      {/* Inactive Rest Banner (visible when no rest is active, but sets were logged) */}
+      {!restAlert && lastLoggedSet && <InactiveRestBanner lastSet={lastLoggedSet} onStartRest={() => handleStartManualRest()} />}
 
       {/* Mode Switcher */}
       <div className="grid grid-cols-2 gap-2 my-2 p-1 bg-muted/60 rounded-xl border border-border/50">
@@ -1373,10 +1368,16 @@ export function LogView() {
                 </button>
               )} */}
                   {selectedExerciseData?.restSecondsRange && (
-                    <div className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-sky-500/10 text-sky-700 border border-sky-500/20">
+                    <button
+                      type="button"
+                      onClick={() => handleStartManualRest()}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium bg-sky-500/10 text-sky-700 dark:text-sky-400 border border-sky-500/20 hover:bg-sky-500/20 transition-colors cursor-pointer"
+                      title="Démarrer le repos pour cet exercice"
+                    >
                       <Bed className="h-4 w-4" />
-                      {formatRestSecondsRange(selectedExerciseData.restSecondsRange)}
-                    </div>
+                      <span>{formatRestSecondsRange(selectedExerciseData.restSecondsRange)}</span>
+                      <Play className="h-2.5 w-2.5 fill-current ml-0.5 opacity-70" />
+                    </button>
                   )}
                 </div>
               </div>
@@ -1465,9 +1466,7 @@ export function LogView() {
 
               <div className="flex flex-col gap-1">
                 <Label htmlFor="reps" className="text-sm text-muted-foreground">
-                  {selectedExerciseData?.repType === 'time'
-                    ? `Temps (${selectedExerciseData?.repTypeUnit === 'minute' ? 'min' : 'sec'})`
-                    : 'Reps'}
+                  {selectedExerciseData?.repType === 'time' ? `Temps (${selectedExerciseData?.repTypeUnit === 'minute' ? 'min' : 'sec'})` : 'Reps'}
                 </Label>
                 <Input
                   id="reps"
@@ -2013,9 +2012,7 @@ export function LogView() {
                   <div className="text-[11px] text-muted-foreground font-medium">Séries totales</div>
                 </div>
                 <div className="p-2.5 rounded-lg bg-background/60 border border-border/50 shadow-2xs">
-                  <div className="text-xl font-black text-primary">
-                    {todaySession.reduce((total, set) => total + set.reps, 0)}
-                  </div>
+                  <div className="text-xl font-black text-primary">{todaySession.reduce((total, set) => total + set.reps, 0)}</div>
                   <div className="text-[11px] text-muted-foreground font-medium">Reps / Secs</div>
                 </div>
               </div>

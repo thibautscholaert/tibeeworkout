@@ -28,17 +28,22 @@ const auth = new JWT({
 
 const doc = new GoogleSpreadsheet(process.env.GOOGLE_SHEET_ID || '', auth);
 
-const WORKOUTS_HEADERS = [
-  'Exercise',
+const WORKOUTS_HEADERS = ['Exercise', 'Variant', 'Exo Variant', 'Equipement', 'Weight', 'Reps', 'Timestamp', 'Combo ID', 'Combo Name', 'Combo Order'];
+
+const PROGRAM_HEADERS = [
+  'Titre',
+  'Session',
+  'Jour',
+  'Bloc',
+  'Exercice',
   'Variant',
   'Exo Variant',
   'Equipement',
-  'Weight',
+  'Séries',
   'Reps',
-  'Timestamp',
-  'Combo ID',
-  'Combo Name',
-  'Combo Order',
+  'Charge / Objectif',
+  'Récup',
+  'Notes / Focus Technique',
 ];
 
 function normalizeWorkoutVariant(value?: string): WorkoutVariant[] {
@@ -177,12 +182,7 @@ function isSameStoredTimestamp(storedTimestamp: string, targetTimestamp: string)
   return Number.isFinite(storedTime) && Number.isFinite(targetTime) && storedTime === targetTime;
 }
 
-export async function deleteWorkoutSet(data: {
-  exerciseName: string;
-  timestamp: string;
-  comboId?: string;
-  comboOrder?: number;
-}) {
+export async function deleteWorkoutSet(data: { exerciseName: string; timestamp: string; comboId?: string; comboOrder?: number }) {
   try {
     if (!data.exerciseName || !data.timestamp) {
       return { success: false, error: 'Missing workout set data' };
@@ -383,19 +383,20 @@ export async function getPrograms() {
       // Trouver ou créer la session
       let sessionObj = program.sessions.find((s: any) => s.session === session);
       if (!sessionObj) {
-        sessionObj = { session, day, blocs: [] };
+        sessionObj = { id: crypto.randomUUID(), session, day, blocs: [] };
         program.sessions.push(sessionObj);
       }
 
       // Trouver ou créer le bloc
       let blocObj = sessionObj.blocs.find((b: any) => b.name === bloc);
       if (!blocObj) {
-        blocObj = { name: bloc, exercises: [] };
+        blocObj = { id: crypto.randomUUID(), name: bloc, exercises: [] };
         sessionObj.blocs.push(blocObj);
       }
 
       // Ajouter l'exercice
       blocObj.exercises.push({
+        id: crypto.randomUUID(),
         exerciseName,
         variants,
         exoVariant,
@@ -413,6 +414,104 @@ export async function getPrograms() {
   } catch (error) {
     console.error('Error fetching programs from Google Sheets:', error);
     return { success: false, data: [], error: 'Failed to fetch programs' };
+  }
+}
+
+export async function saveProgram(program: Program, originalTitle?: string) {
+  try {
+    await doc.loadInfo();
+    let sheet = doc.sheetsByTitle['Program'];
+
+    if (!sheet) {
+      sheet = await doc.addSheet({
+        title: 'Program',
+        headerValues: PROGRAM_HEADERS,
+      });
+    }
+
+    await ensureHeaders(sheet, PROGRAM_HEADERS);
+
+    const targetTitle = originalTitle || program.title;
+    const rows = await sheet.getRows();
+
+    // Conserver les lignes des autres programmes
+    const otherRows = rows
+      .filter((row: any) => row.get('Titre') !== targetTitle)
+      .map((row: any) => {
+        const obj: Record<string, string> = {};
+        for (const header of PROGRAM_HEADERS) {
+          obj[header] = row.get(header) || '';
+        }
+        return obj;
+      });
+
+    // Construire les nouvelles lignes du programme
+    const newRows: Record<string, string>[] = [];
+    for (const session of program.sessions) {
+      for (const bloc of session.blocs) {
+        for (const exercise of bloc.exercises) {
+          newRows.push({
+            Titre: program.title,
+            Session: session.session,
+            Jour: session.day,
+            Bloc: bloc.name,
+            Exercice: exercise.exerciseName,
+            Variant: (exercise.variants || []).join(','),
+            'Exo Variant': exercise.exoVariant || '',
+            Equipement: exercise.equipment || '',
+            Séries: (exercise.sets || 1).toString(),
+            Reps: exercise.reps || '',
+            'Charge / Objectif': exercise.charge || '',
+            Récup: exercise.recovery || '',
+            'Notes / Focus Technique': exercise.notes || '',
+          });
+        }
+      }
+    }
+
+    await sheet.clearRows();
+
+    const allRows = [...otherRows, ...newRows];
+    if (allRows.length > 0) {
+      await sheet.addRows(allRows);
+    }
+
+    revalidatePath('/programs');
+    return { success: true };
+  } catch (error) {
+    console.error('Error saving program to Google Sheets:', error);
+    return { success: false, error: 'Failed to save program' };
+  }
+}
+
+export async function deleteProgram(title: string) {
+  try {
+    await doc.loadInfo();
+    const sheet = doc.sheetsByTitle['Program'];
+    if (!sheet) return { success: false, error: 'Program sheet not found' };
+
+    const rows = await sheet.getRows();
+    const remainingRows = rows
+      .filter((row: any) => row.get('Titre') !== title)
+      .map((row: any) => {
+        const obj: Record<string, string> = {};
+        for (const header of PROGRAM_HEADERS) {
+          obj[header] = row.get(header) || '';
+        }
+        return obj;
+      });
+
+    await sheet.clearRows();
+
+    if (remainingRows.length > 0) {
+      await sheet.addRows(remainingRows);
+    }
+
+    revalidatePath('/programs');
+    return { success: true };
+  } catch (error) {
+    console.error('Error deleting program from Google Sheets:', error);
+    return { success: false, error: 'Failed to delete program' };
   }
 }
 
