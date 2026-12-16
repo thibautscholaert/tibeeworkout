@@ -253,7 +253,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
         <li>Active scapula depress / shoulders down</li>
       </ul>  `,
     },
-    exoVariants: ['archer', 'wide', 'close', 'hammer', 'typewriter', 'one arm', 'australian'],
+    exoVariants: ['scapula', 'archer', 'wide', 'close', 'hammer', 'typewriter', 'one arm', 'australian'],
   },
   {
     name: 'Muscle up',
@@ -269,7 +269,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
   {
     name: 'Front lever',
     tags: ['Back', 'Lats', 'Core', 'Abs', 'Isometric', 'Pulling'],
-    favorite: false,
+    favorite: true,
     isPowerlifting: false,
     bodyweight: true,
     repType: 'time',
@@ -280,7 +280,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
   {
     name: 'Front lever pull',
     tags: ['Back', 'Lats', 'Biceps', 'Core', 'Compound', 'Pulling'],
-    favorite: false,
+    favorite: true,
     isPowerlifting: false,
     bodyweight: true,
     repType: 'reps',
@@ -291,7 +291,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
   {
     name: 'Back lever',
     tags: ['Back', 'Lats', 'Biceps', 'Core', 'Isometric', 'Pulling'],
-    favorite: false,
+    favorite: true,
     isPowerlifting: false,
     bodyweight: true,
     repType: 'time',
@@ -557,19 +557,19 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
   {
     name: 'Pistol squat',
     tags: ['Legs', 'Quads', 'Glutes', 'Balance', 'Compound'],
-    favorite: false,
+    favorite: true,
     isPowerlifting: false,
     bodyweight: true,
     repType: 'reps',
     category: ['squat', 'skill'],
     strengthType: 'skill',
-    equipment: 'bar',
+    equipment: 'floor',
   },
 
   {
     name: 'Overhead press',
     tags: ['Shoulders', 'Triceps', 'Core', 'Compound', 'Pushing'],
-    favorite: false,
+    favorite: true,
     isPowerlifting: false,
     bodyweight: false,
     repType: 'reps',
@@ -593,7 +593,18 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
     isPowerlifting: false,
     bodyweight: false,
     repType: 'reps',
-    category: ['push_vertical'],
+    category: ['pull_horizontal'],
+    strengthType: 'hypertrophy',
+    equipment: 'dumbbell',
+  },
+  {
+    name: 'Read delt flyes',
+    tags: ['Shoulders', 'Isolation', 'Pushing'],
+    favorite: false,
+    isPowerlifting: false,
+    bodyweight: false,
+    repType: 'reps',
+    category: ['pull_horizontal'],
     strengthType: 'hypertrophy',
     equipment: 'dumbbell',
   },
@@ -613,7 +624,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
   {
     name: 'Bicep curls',
     tags: ['Biceps', 'Isolation', 'Pulling'],
-    favorite: false,
+    favorite: true,
     isPowerlifting: false,
     bodyweight: false,
     repType: 'reps',
