@@ -301,7 +301,7 @@ const ExerciseSetItem = memo(
 
 ExerciseSetItem.displayName = 'ExerciseSetItem';
 
-export function LogView() {
+export function LogView({ onSwitchToV2 }: { onSwitchToV2?: () => void } = {}) {
   const { notes, history, fetchHistory, workoutPrograms } = useWorkout();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [exerciseOpen, setExerciseOpen] = useState(false);
@@ -1048,7 +1048,19 @@ export function LogView() {
               </span>
             </div>
           </div>
-          <ChronoIndicator />
+          <div className="flex items-center gap-1.5">
+            <ChronoIndicator />
+            {onSwitchToV2 && (
+              <button
+                type="button"
+                onClick={onSwitchToV2}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 transition-all cursor-pointer shadow-2xs"
+                title="Découvrir la nouvelle Log View V2 Streamline"
+              >
+                V2
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
