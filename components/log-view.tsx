@@ -47,6 +47,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   BarChart3,
   Bed,
+  BicepsFlexed,
   BicepsFlexedIcon,
   Check,
   ChevronDown,
@@ -58,6 +59,7 @@ import {
   LightbulbIcon,
   ListCheckIcon,
   Loader2,
+  Minus,
   NotebookIcon,
   PersonStandingIcon,
   Play,
@@ -301,7 +303,7 @@ const ExerciseSetItem = memo(
 
 ExerciseSetItem.displayName = 'ExerciseSetItem';
 
-export function LogView({ onSwitchToV2 }: { onSwitchToV2?: () => void } = {}) {
+export function LogView() {
   const { notes, history, fetchHistory, workoutPrograms } = useWorkout();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [exerciseOpen, setExerciseOpen] = useState(false);
@@ -312,9 +314,6 @@ export function LogView({ onSwitchToV2 }: { onSwitchToV2?: () => void } = {}) {
   const [selectedSession, setSelectedSession] = useState<string>('');
   const [programOpen, setProgramOpen] = useState(false);
   const [sessionOpen, setSessionOpen] = useState(false);
-  const [variantOpen, setVariantOpen] = useState(false);
-  const [exoVariantOpen, setExoVariantOpen] = useState(false);
-  const [equipmentOpen, setEquipmentOpen] = useState(false);
   const [suggestionIndex, setSuggestionIndex] = useState(0);
   const [restAlert, setRestAlert] = useState<RestAlertState | null>(null);
   const [setToDelete, setSetToDelete] = useState<WorkoutSet | null>(null);
@@ -1050,16 +1049,6 @@ export function LogView({ onSwitchToV2 }: { onSwitchToV2?: () => void } = {}) {
           </div>
           <div className="flex items-center gap-1.5">
             <ChronoIndicator />
-            {onSwitchToV2 && (
-              <button
-                type="button"
-                onClick={onSwitchToV2}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-primary/15 hover:bg-primary/25 text-primary border border-primary/30 transition-all cursor-pointer shadow-2xs"
-                title="Découvrir la nouvelle Log View V2 Streamline"
-              >
-                V2
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -1100,104 +1089,72 @@ export function LogView({ onSwitchToV2 }: { onSwitchToV2?: () => void } = {}) {
         <ComboForm fetchHistory={fetchHistory} setRestAlert={setRestAlert} />
       ) : (
         <>
-          {/* Program and Day Selection */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="space-y-2">
-              <Label htmlFor="program" className="text-sm text-muted-foreground">
-                Programme
-              </Label>
+          {/* PROGRAM & SESSION SELECTOR (COMPACT V2) */}
+          {workoutPrograms.length > 0 && (
+            <div className="flex items-center gap-2">
               <Popover open={programOpen} onOpenChange={setProgramOpen}>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" role="combobox" aria-expanded={programOpen} className="w-full justify-between">
-                    {selectedProgramData?.title || 'Select program...'}
-                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  <Button variant="outline" size="sm" className="flex-1 justify-between h-8 text-xs">
+                    <span className="truncate">{selectedProgramData?.title || 'Programme...'}</span>
+                    <ChevronDown className="h-3 w-3 opacity-50 ml-1 shrink-0" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="start">
-                  <div className="max-h-[300px] overflow-y-auto p-1">
-                    {workoutPrograms.length === 0 ? (
-                      <p className="py-6 text-center text-sm text-muted-foreground">No programs found.</p>
-                    ) : (
-                      workoutPrograms.map((program) => (
-                        <button
-                          key={program.id}
-                          type="button"
-                          onClick={() => {
-                            handleProgramSelect(program.id);
-                          }}
-                          className={cn(
-                            'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
-                            'hover:bg-accent hover:text-accent-foreground',
-                            selectedProgram === program.id && 'bg-accent/50'
-                          )}
-                        >
-                          <Check className={cn('mr-2 h-4 w-4', selectedProgram === program.id ? 'opacity-100' : 'opacity-0')} />
-                          {program.title}
-                        </button>
-                      ))
-                    )}
+                <PopoverContent className="w-[calc(100vw-2rem)] max-w-sm p-1" align="start">
+                  <div className="max-h-[240px] overflow-y-auto space-y-0.5">
+                    {workoutPrograms.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => handleProgramSelect(p.id)}
+                        className={cn(
+                          'w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs text-left cursor-pointer hover:bg-accent',
+                          selectedProgram === p.id && 'bg-accent/60 font-bold text-primary'
+                        )}
+                      >
+                        <span>{p.title}</span>
+                        {selectedProgram === p.id && <Check className="h-3 w-3 text-primary" />}
+                      </button>
+                    ))}
                   </div>
                 </PopoverContent>
               </Popover>
-            </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="day" className="text-sm text-muted-foreground">
-                {hasOnlyAnyDay ? 'Session' : 'Jour'}
-              </Label>
-              <Popover open={sessionOpen} onOpenChange={setSessionOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={sessionOpen}
-                    className="w-full justify-between"
-                    disabled={!selectedProgram}
-                  >
-                    {selectedSession || `Select ${hasOnlyAnyDay ? 'session' : 'jour'}...`}
-                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="start">
-                  <div className="max-h-[300px] overflow-y-auto p-1">
-                    {availableDays.length === 0 ? (
-                      <p className="py-6 text-center text-sm text-muted-foreground">
-                        {selectedProgram ? 'No sessions found.' : 'Select a program first.'}
-                      </p>
-                    ) : (
-                      availableDays.map((session) => {
+              {availableDays.length > 0 && (
+                <Popover open={sessionOpen} onOpenChange={setSessionOpen}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="flex-1 justify-between h-8 text-xs" disabled={!selectedProgram}>
+                      <span className="truncate">{selectedSession || (hasOnlyAnyDay ? 'Séance...' : 'Jour...')}</span>
+                      <ChevronDown className="h-3 w-3 opacity-50 ml-1 shrink-0" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[calc(100vw-2rem)] max-w-xs p-1" align="end">
+                    <div className="max-h-[240px] overflow-y-auto space-y-0.5">
+                      {availableDays.map((session) => {
                         const isAnyDay = session.day.toLowerCase() === 'any';
+                        const label = isAnyDay ? session.session : `${session.day} - ${session.session}`;
+                        const value = isAnyDay ? session.session : session.day;
+                        const isSelected = selectedSession === value || selectedSession === session.session || selectedSession === session.day;
                         return (
                           <button
-                            key={session.session}
+                            key={session.session + session.day}
                             type="button"
-                            onClick={() => {
-                              handleSessionSelect(isAnyDay ? session.session : session.day);
-                            }}
+                            onClick={() => handleSessionSelect(value)}
                             className={cn(
-                              'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
-                              'hover:bg-accent hover:text-accent-foreground',
-                              (selectedSession === session.session || selectedSession === session.day) && 'bg-accent/50'
+                              'w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs text-left cursor-pointer hover:bg-accent',
+                              isSelected && 'bg-accent/60 font-bold text-primary'
                             )}
                           >
-                            <Check
-                              className={cn(
-                                'mr-2 h-4 w-4',
-                                selectedSession === session.session || selectedSession === session.day ? 'opacity-100' : 'opacity-0'
-                              )}
-                            />
-                            {isAnyDay ? `${session.session}` : `${session.day}`}
+                            <span>{label}</span>
+                            {isSelected && <Check className="h-3 w-3 text-primary" />}
                           </button>
                         );
-                      })
-                    )}
-                  </div>
-                </PopoverContent>
-              </Popover>
+                      })}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              )}
             </div>
-          </div>
-
-          <Separator className="my-2" />
+          )}
 
           {/* Form */}
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
@@ -1576,24 +1533,61 @@ export function LogView({ onSwitchToV2 }: { onSwitchToV2?: () => void } = {}) {
               )}
             </div>
 
-            {/* Equipment + Variant + Weight + Reps Row */}
-            <div className="grid grid-cols-3 gap-2">
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="weight" className="text-sm text-muted-foreground">
-                  Weight (kg)
-                </Label>
-                <Input
-                  id="weight"
-                  type="number"
-                  step={0.5}
-                  inputMode="decimal"
-                  placeholder="0"
-                  className="h-10 text-lg font-semibold text-center"
-                  {...register('weight', { valueAsNumber: true })}
-                />
-                <div className="flex items-center gap-1 justify-center pt-1 flex-wrap">
-                  {dynamicShortcuts.weightShortcuts.map((sc) => {
-                    const isSelected = (watch('weight') ?? 0) === sc.value;
+            {/* LE DECK DE SAISIE TACTILE (Charge & Reps/Temps) */}
+            <div className="grid grid-cols-2 gap-2">
+              {/* CARTE CHARGE / POIDS */}
+              <div className="rounded-2xl border border-border/60 bg-card p-3 shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+                  <span className="flex items-center gap-1">
+                    <Dumbbell className="h-3.5 w-3.5 text-primary" />
+                    <span>Charge (kg)</span>
+                  </span>
+                  <span className="font-mono text-[10px]">{setPreviewWeight === 0 ? 'PDC / BW' : `+${setPreviewWeight} kg`}</span>
+                </div>
+
+                {/* Stepper Charge */}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      vibrate(HAPTIC_PATTERNS.light);
+                      const current = Number.isFinite(setPreviewWeight) ? Number(setPreviewWeight) : 0;
+                      const nextWeight = Math.max(0, Math.round((current - 2.5) * 10) / 10);
+                      setValue('weight', nextWeight, { shouldDirty: true, shouldValidate: true });
+                      setTargetWeight(nextWeight);
+                    }}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted/60 hover:bg-muted active:scale-95 transition-all text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <Input
+                    id="weight"
+                    type="number"
+                    step={0.5}
+                    inputMode="decimal"
+                    placeholder="0"
+                    className="h-10 text-center text-lg font-black font-mono border-border/50"
+                    {...register('weight', { valueAsNumber: true })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      vibrate(HAPTIC_PATTERNS.light);
+                      const current = Number.isFinite(setPreviewWeight) ? Number(setPreviewWeight) : 0;
+                      const nextWeight = Math.max(0, Math.round((current + 2.5) * 10) / 10);
+                      setValue('weight', nextWeight, { shouldDirty: true, shouldValidate: true });
+                      setTargetWeight(nextWeight);
+                    }}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted/60 hover:bg-muted active:scale-95 transition-all text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Raccourcis dynamiques de charge */}
+                <div className="flex items-center gap-1 justify-center flex-wrap pt-0.5">
+                  {dynamicShortcuts.weightShortcuts.slice(0, 4).map((sc) => {
+                    const isSelected = setPreviewWeight === sc.value;
                     return (
                       <button
                         key={`${sc.label}-${sc.value}`}
@@ -1601,12 +1595,13 @@ export function LogView({ onSwitchToV2 }: { onSwitchToV2?: () => void } = {}) {
                         onClick={() => {
                           vibrate(HAPTIC_PATTERNS.light);
                           setValue('weight', sc.value, { shouldDirty: true, shouldValidate: true });
+                          setTargetWeight(sc.value);
                         }}
                         className={cn(
-                          'text-[10px] px-1.5 py-0.5 rounded font-semibold transition-all cursor-pointer border',
+                          'text-[10px] px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer border',
                           isSelected
-                            ? 'bg-primary text-primary-foreground border-primary shadow-xs scale-105'
-                            : 'bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border-border/40'
+                            ? 'bg-primary text-primary-foreground border-primary shadow-2xs font-bold'
+                            : 'bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border-border/40'
                         )}
                         title={sc.isBW ? 'Poids du corps (0 kg)' : `${sc.value} kg`}
                       >
@@ -1615,24 +1610,63 @@ export function LogView({ onSwitchToV2 }: { onSwitchToV2?: () => void } = {}) {
                     );
                   })}
                 </div>
-                {errors.weight && <p className="text-sm text-destructive">{errors.weight.message}</p>}
+                {errors.weight && <p className="text-xs text-destructive">{errors.weight.message}</p>}
               </div>
 
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="reps" className="text-sm text-muted-foreground">
-                  {selectedExerciseData?.repType === 'time' ? `Temps (${selectedExerciseData?.repTypeUnit === 'minute' ? 'min' : 'sec'})` : 'Reps'}
-                </Label>
-                <Input
-                  id="reps"
-                  type="number"
-                  inputMode="numeric"
-                  placeholder="0"
-                  className="h-10 text-lg font-semibold text-center"
-                  {...register('reps', { valueAsNumber: true })}
-                />
-                <div className="flex items-center gap-1 justify-center pt-1 flex-wrap">
-                  {dynamicShortcuts.repShortcuts.map((sc) => {
-                    const isSelected = (watch('reps') ?? 0) === sc.value;
+              {/* CARTE TEMPS / RÉPÉTITIONS */}
+              <div className="rounded-2xl border border-border/60 bg-card p-3 shadow-xs space-y-2">
+                <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+                  <span className="flex items-center gap-1">
+                    {isIsometric ? <Timer className="h-3.5 w-3.5 text-amber-500" /> : <BicepsFlexed className="h-3.5 w-3.5 text-primary" />}
+                    <span>{isIsometric ? (selectedExerciseData?.repTypeUnit === 'minute' ? 'Maintien (min)' : 'Maintien (sec)') : 'Répétitions'}</span>
+                  </span>
+                  <span className="font-mono text-[10px]">
+                    {setPreviewReps} {isIsometric ? (selectedExerciseData?.repTypeUnit === 'minute' ? 'min' : 'sec') : 'reps'}
+                  </span>
+                </div>
+
+                {/* Stepper Reps/Temps */}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      vibrate(HAPTIC_PATTERNS.light);
+                      const current = Number.isFinite(setPreviewReps) ? Number(setPreviewReps) : 0;
+                      const nextReps = Math.max(1, current - 1);
+                      setValue('reps', nextReps, { shouldDirty: true, shouldValidate: true });
+                      setTargetReps(nextReps);
+                    }}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted/60 hover:bg-muted active:scale-95 transition-all text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <Input
+                    id="reps"
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="0"
+                    className="h-10 text-center text-lg font-black font-mono border-border/50"
+                    {...register('reps', { valueAsNumber: true })}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      vibrate(HAPTIC_PATTERNS.light);
+                      const current = Number.isFinite(setPreviewReps) ? Number(setPreviewReps) : 0;
+                      const nextReps = current + 1;
+                      setValue('reps', nextReps, { shouldDirty: true, shouldValidate: true });
+                      setTargetReps(nextReps);
+                    }}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted/60 hover:bg-muted active:scale-95 transition-all text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Raccourcis dynamiques de reps/temps */}
+                <div className="flex items-center gap-1 justify-center flex-wrap pt-0.5">
+                  {dynamicShortcuts.repShortcuts.slice(0, 4).map((sc) => {
+                    const isSelected = setPreviewReps === sc.value;
                     return (
                       <button
                         key={`${sc.label}-${sc.value}`}
@@ -1640,198 +1674,144 @@ export function LogView({ onSwitchToV2 }: { onSwitchToV2?: () => void } = {}) {
                         onClick={() => {
                           vibrate(HAPTIC_PATTERNS.light);
                           setValue('reps', sc.value, { shouldDirty: true, shouldValidate: true });
+                          setTargetReps(sc.value);
                         }}
                         className={cn(
-                          'text-[10px] px-1.5 py-0.5 rounded font-semibold transition-all cursor-pointer border',
+                          'text-[10px] px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer border',
                           isSelected
-                            ? 'bg-primary text-primary-foreground border-primary shadow-xs scale-105'
-                            : 'bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground border-border/40'
+                            ? 'bg-primary text-primary-foreground border-primary shadow-2xs font-bold'
+                            : 'bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border-border/40'
                         )}
-                        title={`${sc.value} ${selectedExerciseData?.repType === 'time' ? 'secondes' : 'reps'}`}
+                        title={`${sc.value} ${isIsometric ? 'secondes' : 'reps'}`}
                       >
                         {sc.label}
                       </button>
                     );
                   })}
                 </div>
-                {errors.reps && <p className="text-sm text-destructive">{errors.reps.message}</p>}
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="equipment" className="text-sm text-muted-foreground">
-                  Équipement
-                </Label>
-                <input type="hidden" {...register('equipment')} />
-                <Popover open={equipmentOpen} onOpenChange={setEquipmentOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      id="equipment"
-                      type="button"
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={equipmentOpen}
-                      className="h-10 w-full justify-between px-2 text-sm font-semibold"
-                    >
-                      <span className="truncate">{selectedEquipment || 'Select...'}</span>
-                      <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="end">
-                    <div className="max-h-[300px] overflow-y-auto p-1">
-                      {WORKOUT_EQUIPMENT.map((equipment) => (
-                        <button
-                          key={equipment}
-                          type="button"
-                          onClick={() => {
-                            setValue('equipment', equipment, { shouldDirty: true, shouldValidate: true });
-                            setEquipmentOpen(false);
-                          }}
-                          className={cn(
-                            'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
-                            'hover:bg-accent hover:text-accent-foreground',
-                            selectedEquipment === equipment && 'bg-accent/50'
-                          )}
-                        >
-                          <Check className={cn('mr-2 h-4 w-4', selectedEquipment === equipment ? 'opacity-100' : 'opacity-0')} />
-                          {equipment}
-                        </button>
-                      ))}
-                    </div>
-                  </PopoverContent>
-                </Popover>
-                {errors.equipment && <p className="text-sm text-destructive">{errors.equipment.message}</p>}
+                {errors.reps && <p className="text-xs text-destructive">{errors.reps.message}</p>}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="variant" className="text-sm text-muted-foreground">
-                  Variantes
-                </Label>
-                <input type="hidden" {...register('variants')} />
-                <Popover open={variantOpen} onOpenChange={setVariantOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      id="variant"
-                      type="button"
-                      variant="outline"
-                      role="combobox"
-                      aria-expanded={variantOpen}
-                      className="h-10 w-full justify-between px-2 text-sm font-semibold"
-                    >
-                      <span className="truncate">{selectedVariants.length > 0 ? selectedVariants.join(',') : 'Aucune'}</span>
-                      <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[300px] p-0" align="start">
-                    {/* <div className="p-2 border-b">
-                  <Input
-                    placeholder="Rechercher une variante..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="h-8"
-                  />
-                </div> */}
-                    <div className="max-h-[300px] overflow-y-auto p-1">
-                      {WORKOUT_VARIANTS.map((variant) => {
-                        const isSelected = selectedVariants.includes(variant);
-                        const leverageTier = LEVERAGE_LEVELS.find((lvl) =>
-                          lvl.aliases.some((alias) => alias === variant || alias.toLowerCase() === variant.toLowerCase())
-                        );
 
-                        return (
-                          <button
-                            key={variant}
-                            type="button"
-                            onClick={() => {
-                              const newValue = isSelected ? selectedVariants.filter((item) => item !== variant) : [...selectedVariants, variant];
-
-                              setValue('variants', newValue, {
-                                shouldDirty: true,
-                                shouldValidate: true,
-                              });
-                            }}
-                            className={cn(
-                              'relative flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm outline-none transition-colors cursor-pointer',
-                              'hover:bg-accent hover:text-accent-foreground',
-                              isSelected && 'bg-accent/50'
-                            )}
-                          >
-                            <div className={cn('flex h-4 w-4 items-center justify-center rounded border', isSelected && 'border-primary bg-primary')}>
-                              {isSelected && <Check className="h-3 w-3 text-primary-foreground" />}
-                            </div>
-
-                            <span className="flex-1 text-left">{variant}</span>
-
-                            {leverageTier && (
-                              <span
-                                className={cn(
-                                  'text-[10px] px-1.5 py-0.2 rounded font-bold border',
-                                  leverageTier.badgeBg,
-                                  leverageTier.badgeText,
-                                  leverageTier.badgeBorder
-                                )}
-                              >
-                                Lvl {leverageTier.level}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </PopoverContent>
-                </Popover>
-                {errors.variants && <p className="text-sm text-destructive">{errors.variants.message}</p>}
-              </div>
-
+            {/* SÉLECTEUR ÉQUIPEMENT & VARIANTES & EXO-VARIANTS */}
+            <div className="rounded-xl border border-border/50 bg-card/60 p-2 space-y-1.5">
+              <input type="hidden" {...register('equipment')} />
+              <input type="hidden" {...register('variants')} />
               {selectedExerciseData?.exoVariants?.length ? (
-                <div className="flex flex-col gap-1">
-                  <Label htmlFor="exoVariant" className="text-sm text-muted-foreground">
-                    Variation exercice
-                  </Label>
-                  <input type="hidden" {...register('exoVariant', { required: false })} />
-                  <Popover open={exoVariantOpen} onOpenChange={setExoVariantOpen}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        id="exoVariant"
-                        type="button"
-                        variant="outline"
-                        role="combobox"
-                        aria-expanded={exoVariantOpen}
-                        className="h-10 w-full justify-between px-2 text-sm font-semibold"
-                      >
-                        <span className="truncate">
-                          {selectedExoVariant && selectedExerciseData.exoVariants.includes(selectedExoVariant) ? selectedExoVariant : 'Aucune'}
-                        </span>
-                        <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-[calc(100vw-3rem)] max-w-md p-0" align="end">
-                      <div className="max-h-[300px] overflow-y-auto p-1">
-                        {[undefined, ...selectedExerciseData.exoVariants].map((exoVariant) => (
-                          <button
-                            key={exoVariant || '__none__'}
-                            type="button"
-                            onClick={() => {
-                              setValue('exoVariant', exoVariant, { shouldDirty: true, shouldValidate: true });
-                              setExoVariantOpen(false);
-                            }}
-                            className={cn(
-                              'relative flex w-full cursor-pointer items-center rounded-md px-3 py-2.5 text-sm outline-none transition-colors',
-                              'hover:bg-accent hover:text-accent-foreground',
-                              selectedExoVariant === exoVariant && 'bg-accent/50'
-                            )}
-                          >
-                            <Check className={cn('mr-2 h-4 w-4', selectedExoVariant === exoVariant ? 'opacity-100' : 'opacity-0')} />
-                            {exoVariant || 'Aucune'}
-                          </button>
-                        ))}
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                  {errors.exoVariant && <p className="text-sm text-destructive">{errors.exoVariant.message}</p>}
-                </div>
+                <input type="hidden" {...register('exoVariant', { required: false })} />
               ) : null}
+
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground font-semibold px-0.5">
+                <span>Équipement &amp; Variantes</span>
+                <span className="text-[10px] text-foreground font-mono truncate max-w-[65%] text-right">
+                  {selectedEquipment} {selectedVariants && selectedVariants.length > 0 ? `• ${selectedVariants.join(', ')}` : ''}{' '}
+                  {selectedExoVariant ? `• ${selectedExoVariant}` : ''}
+                </span>
+              </div>
+
+              {/* Équipement */}
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none">
+                {WORKOUT_EQUIPMENT.map((eq) => {
+                  const isSelected = selectedEquipment === eq;
+                  return (
+                    <button
+                      key={eq}
+                      type="button"
+                      onClick={() => {
+                        vibrate(HAPTIC_PATTERNS.light);
+                        setValue('equipment', eq, { shouldDirty: true, shouldValidate: true });
+                      }}
+                      className={cn(
+                        'text-[10px] px-2 py-1 rounded-md font-semibold capitalize whitespace-nowrap transition-all cursor-pointer border shrink-0',
+                        isSelected
+                          ? 'bg-primary/20 text-primary border-primary font-bold shadow-2xs'
+                          : 'bg-muted/30 text-muted-foreground hover:text-foreground border-border/40'
+                      )}
+                    >
+                      {eq}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Variantes de levier / variantes d'exécution */}
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5 scrollbar-none">
+                {WORKOUT_VARIANTS.map((v) => {
+                  const isSelected = selectedVariants?.includes(v);
+                  const leverageTier = LEVERAGE_LEVELS.find((lvl) =>
+                    lvl.aliases.some((alias) => alias === v || alias.toLowerCase() === v.toLowerCase())
+                  );
+
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => {
+                        vibrate(HAPTIC_PATTERNS.light);
+                        const current = selectedVariants || [];
+                        const next = isSelected ? current.filter((x) => x !== v) : [...current, v];
+                        setValue('variants', next, { shouldDirty: true, shouldValidate: true });
+                      }}
+                      className={cn(
+                        'text-[10px] px-2 py-0.5 rounded-md font-semibold capitalize whitespace-nowrap transition-all cursor-pointer border shrink-0 flex items-center gap-1',
+                        isSelected
+                          ? 'bg-primary text-primary-foreground border-primary shadow-2xs font-bold'
+                          : 'bg-muted/20 text-muted-foreground hover:text-foreground border-border/30'
+                      )}
+                    >
+                      <span>{v}</span>
+                      {leverageTier && <span className="text-[9px] opacity-80 font-mono">L{leverageTier.level}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* ExoVariants (ex: 90°, archer, scapula, etc.) si configuré pour cet exercice */}
+              {selectedExerciseData?.exoVariants && selectedExerciseData.exoVariants.length > 0 && (
+                <div className="flex items-center gap-1 overflow-x-auto pt-1 border-t border-border/30 scrollbar-none">
+                  <span className="text-[10px] font-bold text-muted-foreground shrink-0 mr-1">Spécifique :</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      vibrate(HAPTIC_PATTERNS.light);
+                      setValue('exoVariant', undefined, { shouldDirty: true, shouldValidate: true });
+                    }}
+                    className={cn(
+                      'text-[10px] px-2 py-0.5 rounded-md font-semibold whitespace-nowrap transition-all cursor-pointer border shrink-0',
+                      !selectedExoVariant
+                        ? 'bg-primary/20 text-primary border-primary font-bold'
+                        : 'bg-muted/20 text-muted-foreground border-border/30'
+                    )}
+                  >
+                    Aucune
+                  </button>
+                  {selectedExerciseData.exoVariants.map((exoVar) => {
+                    const isSelected = selectedExoVariant === exoVar;
+                    return (
+                      <button
+                        key={exoVar}
+                        type="button"
+                        onClick={() => {
+                          vibrate(HAPTIC_PATTERNS.light);
+                          setValue('exoVariant', isSelected ? undefined : exoVar, { shouldDirty: true, shouldValidate: true });
+                        }}
+                        className={cn(
+                          'text-[10px] px-2 py-0.5 rounded-md font-semibold whitespace-nowrap transition-all cursor-pointer border shrink-0',
+                          isSelected
+                            ? 'bg-sky-500/20 text-sky-600 dark:text-sky-400 border-sky-500/40 font-bold shadow-2xs'
+                            : 'bg-muted/20 text-muted-foreground hover:text-foreground border-border/30'
+                        )}
+                      >
+                        {exoVar}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
+            {errors.equipment && <p className="text-xs text-destructive">{errors.equipment.message}</p>}
+            {errors.variants && <p className="text-xs text-destructive">{errors.variants.message}</p>}
+            {errors.exoVariant && <p className="text-xs text-destructive">{errors.exoVariant.message}</p>}
 
             {/* Mini-Graphique Sparkline de progression adapté Callisthénie */}
             {selectedExercise && (
