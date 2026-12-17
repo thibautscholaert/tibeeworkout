@@ -11,6 +11,8 @@ export const HAPTIC_PATTERNS = {
   restMin: [200, 100, 200],
   /** Fin du repos maximum / dépassement (triple vibration plus insistante) */
   restMax: [300, 120, 300, 120, 450],
+  /** Célébration Level Up sur levier mécanique (progression majeure) */
+  levelUp: [80, 50, 100, 60, 150, 80, 250],
 } as const;
 
 export function vibrate(pattern: number | readonly number[] | number[] = HAPTIC_PATTERNS.light): boolean {

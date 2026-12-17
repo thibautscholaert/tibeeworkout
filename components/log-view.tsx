@@ -32,10 +32,12 @@ import { getDynamicShortcuts } from '@/lib/dynamic-shortcuts';
 import { EXERCISES, getDefaultEquipment } from '@/lib/exercises';
 import { useReactFormPersistence } from '@/lib/form-persistence';
 import { HAPTIC_PATTERNS, vibrate } from '@/lib/haptics';
+import { checkIfSetIsLevelUp, LEVERAGE_LEVELS } from '@/lib/leverage';
 import { setFormSchema, WORKOUT_EQUIPMENT, WORKOUT_VARIANTS, WorkoutEquipment, WorkoutVariant, type SetFormData } from '@/lib/schemas';
 import { getSmartExerciseDefaults } from '@/lib/smart-defaults';
 import { getWithTTL, setWithTTL } from '@/lib/storage';
 import { getTodaySession, groupTodaySession } from '@/lib/today-session';
+import { evaluateTutStatus, getOptimalTutTarget, getTodayExerciseTut, isIsometricExercise } from '@/lib/tut';
 import type { WorkoutSet } from '@/lib/types';
 import { useWakeLock } from '@/lib/use-wake-lock';
 import { areSameVariants, cn, formatReps, formatWeight, roundToNearest5 } from '@/lib/utils';
@@ -54,6 +56,7 @@ import {
   Flame,
   Lightbulb,
   LightbulbIcon,
+  ListCheckIcon,
   Loader2,
   NotebookIcon,
   PersonStandingIcon,
@@ -492,6 +495,11 @@ export function LogView() {
     return groupTodaySession(todaySession);
   }, [todaySession]);
 
+  // Volume isométrique cumulé (TUT) total de la séance d'aujourd'hui
+  const todayTotalIsometricTut = useMemo(() => {
+    return todaySession.filter((s) => isIsometricExercise(s.exerciseName)).reduce((sum, s) => sum + (s.reps || 0), 0);
+  }, [todaySession]);
+
   // Obtenir les suggestions intelligentes (array)
   const allSuggestions = useMemo(() => {
     return getWorkoutSuggestions(workoutPrograms, history, selectedProgram, selectedSession);
@@ -774,6 +782,17 @@ export function LogView() {
   const setPreviewReps = watchedValues.reps ?? 0;
   const isSetPreviewBodyweight = Boolean(selectedExerciseData?.bodyweight && setPreviewWeight === 0);
 
+  // Détection d'exercice isométrique / hold statique
+  const isIsometric = useMemo(() => {
+    return isIsometricExercise(selectedExercise, selectedExerciseData);
+  }, [selectedExercise, selectedExerciseData]);
+
+  // TUT cumulé de la séance d'aujourd'hui pour l'exercice sélectionné
+  const todayExerciseTut = useMemo(() => {
+    if (!isIsometric) return null;
+    return getTodayExerciseTut(todaySession, selectedExercise);
+  }, [isIsometric, todaySession, selectedExercise]);
+
   // Raccourcis dynamiques de poids et reps basés sur l'historique réel
   const dynamicShortcuts = useMemo(() => {
     return getDynamicShortcuts(selectedExercise, history, setPreviewWeight);
@@ -909,10 +928,32 @@ export function LogView() {
     setIsSubmitting(true);
     try {
       const timestamp = new Date();
+      const levelUpResult = checkIfSetIsLevelUp(
+        {
+          exerciseName: data.exerciseName,
+          variants: data.variants,
+          exoVariant: data.exoVariant,
+          reps: data.reps,
+          weight: data.weight,
+          timestamp,
+        },
+        history
+      );
+
       await saveWorkoutSet({ ...data, timestamp });
-      vibrate(HAPTIC_PATTERNS.success);
-      fetchHistory(true);
-      toast.success(`${data.exerciseName} set logged successfully!`);
+
+      if (levelUpResult?.isLevelUp) {
+        vibrate(HAPTIC_PATTERNS.levelUp);
+        fetchHistory(true);
+        toast.success(
+          `🚀 LEVEL UP ! Palier ${levelUpResult.newLevel.fullName} débloqué (${data.reps}s • ${levelUpResult.newScore} pts) sur ${data.exerciseName} !`,
+          { duration: 5500 }
+        );
+      } else {
+        vibrate(HAPTIC_PATTERNS.success);
+        fetchHistory(true);
+        toast.success(`${data.exerciseName} set logged successfully!`);
+      }
 
       const exerciseData = EXERCISES.find((exercise) => exercise.name.toLowerCase() === data.exerciseName.toLowerCase());
       if (exerciseData?.restSecondsRange) {
@@ -931,7 +972,7 @@ export function LogView() {
   };
 
   return (
-    <div className="flex flex-col gap-1 pb-6">
+    <div className="flex flex-col gap-1 pb-24">
       <ConfirmationDialog
         open={Boolean(setToDelete)}
         onOpenChange={(open) => {
@@ -972,7 +1013,7 @@ export function LogView() {
       <div className="sticky top-0 z-20 bg-background/95 backdrop-blur-md pb-2 pt-1 border-b border-border/40">
         <div className="flex items-center justify-between my-1">
           <div className="space-y-1">
-            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
               Log Workout
               {isWakeLockSupported && (
                 <button
@@ -1433,6 +1474,61 @@ export function LogView() {
                   )}
                 </div>
               </div>
+
+              {/* Jauge compacte de Volume Isométrique Cumulé (Cumulative TUT) */}
+              {isIsometric && todayExerciseTut && (
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-background/80 border border-border/40 text-xs flex-wrap">
+                  <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                    <Timer className="h-3.5 w-3.5 text-primary" />
+                    <span className="font-semibold text-foreground">
+                      TUT : <strong className="font-mono">{todayExerciseTut.totalTut}s</strong>
+                    </span>
+                    {(watch('reps') ?? 0) > 0 && (
+                      <span className="text-primary font-mono text-[11px] font-semibold">
+                        (+{watch('reps')}s ➔ {todayExerciseTut.totalTut + (watch('reps') ?? 0)}s)
+                      </span>
+                    )}
+                    {todayExerciseTut.patternTotalTut > todayExerciseTut.totalTut && (
+                      <span className="text-[11px] text-muted-foreground font-mono">
+                        • {todayExerciseTut.patternLabel} : <strong className="text-foreground">{todayExerciseTut.patternTotalTut}s</strong>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-1 min-w-[100px] max-w-[140px] sm:max-w-[180px]">
+                    <div className="relative h-2 w-full bg-muted rounded-full overflow-hidden">
+                      <div
+                        className="absolute top-0 bottom-0 bg-emerald-500/25 border-x border-emerald-500/40"
+                        style={{
+                          left: `${(todayExerciseTut.target.optimalMin / todayExerciseTut.target.highVolumeMax) * 100}%`,
+                          width: `${((todayExerciseTut.target.optimalMax - todayExerciseTut.target.optimalMin) / todayExerciseTut.target.highVolumeMax) * 100}%`,
+                        }}
+                      />
+                      <div
+                        className="h-full bg-primary rounded-full transition-all"
+                        style={{
+                          width: `${Math.min(100, (todayExerciseTut.totalTut / todayExerciseTut.target.highVolumeMax) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="text-[9px] font-mono text-muted-foreground shrink-0 hidden sm:inline">
+                      {todayExerciseTut.target.optimalMin}-{todayExerciseTut.target.optimalMax}s
+                    </span>
+                  </div>
+
+                  <span
+                    className={cn(
+                      'text-[10px] px-1.5 py-0.2 rounded font-bold border shrink-0',
+                      todayExerciseTut.evaluation.badgeBg,
+                      todayExerciseTut.evaluation.badgeText,
+                      todayExerciseTut.evaluation.badgeBorder
+                    )}
+                  >
+                    {todayExerciseTut.evaluation.shortLabel}
+                  </span>
+                </div>
+              )}
+
               {selectedExerciseData?.warmupProtocol && (
                 <div className="flex gap-1 flex-wrap items-center justify-center">
                   <Flame className="h-3 w-3 text-orange-500" />
@@ -1626,6 +1722,9 @@ export function LogView() {
                     <div className="max-h-[300px] overflow-y-auto p-1">
                       {WORKOUT_VARIANTS.map((variant) => {
                         const isSelected = selectedVariants.includes(variant);
+                        const leverageTier = LEVERAGE_LEVELS.find((lvl) =>
+                          lvl.aliases.some((alias) => alias === variant || alias.toLowerCase() === variant.toLowerCase())
+                        );
 
                         return (
                           <button
@@ -1640,7 +1739,7 @@ export function LogView() {
                               });
                             }}
                             className={cn(
-                              'relative flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm outline-none transition-colors',
+                              'relative flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm outline-none transition-colors cursor-pointer',
                               'hover:bg-accent hover:text-accent-foreground',
                               isSelected && 'bg-accent/50'
                             )}
@@ -1650,6 +1749,19 @@ export function LogView() {
                             </div>
 
                             <span className="flex-1 text-left">{variant}</span>
+
+                            {leverageTier && (
+                              <span
+                                className={cn(
+                                  'text-[10px] px-1.5 py-0.2 rounded font-bold border',
+                                  leverageTier.badgeBg,
+                                  leverageTier.badgeText,
+                                  leverageTier.badgeBorder
+                                )}
+                              >
+                                Lvl {leverageTier.level}
+                              </span>
+                            )}
                           </button>
                         );
                       })}
@@ -1733,47 +1845,55 @@ export function LogView() {
               />
             )}
 
-            {/* Quick Add Button */}
-            <Button
-              type="submit"
-              size="lg"
-              className="group relative h-auto min-h-14 w-full overflow-hidden rounded-lg border border-primary/25 bg-primary px-3 py-2.5 text-left shadow-sm transition-all hover:bg-primary/95 hover:shadow-md"
-              disabled={isSubmitting}
-            >
-              <div className="relative flex w-full items-center gap-2.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary-foreground/15 text-primary-foreground">
-                  <Plus className="h-5 w-5" />
-                </div>
-                <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold leading-tight text-primary-foreground">
-                      {isSubmitting ? 'Ajout...' : selectedExercise || 'Exercice'}
+            {/* Quick Add Button - Fixed au bas de l'écran juste au-dessus de la BottomNav */}
+            <div className="fixed bottom-16 left-0 right-0 z-40 pointer-events-none">
+              <div className="mx-auto max-w-md px-3 py-2 pointer-events-auto bg-background/90 backdrop-blur-md border-t border-border/40 shadow-lg">
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="group relative h-auto min-h-12 w-full overflow-hidden rounded-xl border border-primary/25 bg-primary px-3 py-2 text-left shadow-sm transition-all hover:bg-primary/95 active:scale-[0.99] cursor-pointer"
+                  disabled={isSubmitting}
+                >
+                  <div className="relative flex w-full items-center gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-foreground/15 text-primary-foreground">
+                      <Plus className="h-5 w-5" />
                     </div>
-                    {selectedVariants.length > 0 && (
-                      <div className="mt-0.5 truncate text-xs text-primary-foreground/75">{selectedVariants.join(',')}</div>
-                    )}
-                    {selectedExoVariant && <div className="mt-0.5 truncate text-xs text-primary-foreground/75">{selectedExoVariant}</div>}
-                    <div className="mt-0.5 truncate text-xs text-primary-foreground/75">{selectedEquipment}</div>
+                    <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold leading-tight text-primary-foreground">
+                          {isSubmitting ? 'Ajout en cours...' : selectedExercise || 'Exercice'}
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] text-primary-foreground/75 flex items-center gap-1">
+                          <span>{selectedEquipment}</span>
+                          {selectedVariants.length > 0 && <span>• {selectedVariants.join(', ')}</span>}
+                          {selectedExoVariant && <span>• {selectedExoVariant}</span>}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-primary-foreground/15 px-2 py-1 text-xs font-semibold text-primary-foreground">
+                          {isSetPreviewBodyweight ? (
+                            <PersonStandingIcon className="h-3.5 w-3.5" />
+                          ) : (
+                            <>
+                              <DumbbellIcon className="h-3.5 w-3.5" />
+                              {formatWeight(setPreviewWeight, selectedExercise)}
+                            </>
+                          )}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-md bg-primary-foreground/15 px-2 py-1 text-xs font-semibold text-primary-foreground">
+                          {selectedExerciseData?.repType === 'time' ? (
+                            <Timer className="h-3.5 w-3.5" />
+                          ) : (
+                            <BicepsFlexedIcon className="h-3.5 w-3.5" />
+                          )}
+                          {setPreviewReps || 0} {setPreviewRepsLabel(setPreviewReps || 0)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-primary-foreground/15 p-1.5 text-xs font-semibold text-primary-foreground">
-                      {isSetPreviewBodyweight ? (
-                        <PersonStandingIcon className="h-3.5 w-3.5" />
-                      ) : (
-                        <>
-                          <DumbbellIcon className="h-3.5 w-3.5" />
-                          {formatWeight(setPreviewWeight, selectedExercise)}
-                        </>
-                      )}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-primary-foreground/15 p-1.5 text-xs font-semibold text-primary-foreground">
-                      {selectedExerciseData?.repType === 'time' ? <Timer className="h-3.5 w-3.5" /> : <BicepsFlexedIcon className="h-3.5 w-3.5" />}
-                      {setPreviewReps || 0} {setPreviewRepsLabel(setPreviewReps || 0)}
-                    </span>
-                  </div>
-                </div>
+                </Button>
               </div>
-            </Button>
+            </div>
           </form>
 
           {selectedExerciseData?.description && (
@@ -1794,14 +1914,23 @@ export function LogView() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Dumbbell className="h-5 w-5 text-primary" />
-                <h2 className="text-lg font-semibold">Session d'aujourd'hui</h2>
+                <ListCheckIcon className="h-5 w-5 text-primary" />
+                <h2 className="text-lg font-semibold">Résumé</h2>
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={handleCopySession} className="h-8 px-3 text-xs">
                   <Copy className="mr-1 h-3 w-3" />
                   Copier
                 </Button>
+                {todayTotalIsometricTut > 0 && (
+                  <div
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-mono font-semibold"
+                    title="Volume isométrique cumulé (TUT) aujourd'hui"
+                  >
+                    <Timer className="h-3.5 w-3.5" />
+                    <span>{todayTotalIsometricTut}s TUT</span>
+                  </div>
+                )}
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary">
                   {todaySession.length}
                 </div>
@@ -1937,11 +2066,40 @@ export function LogView() {
                         <div className="flex items-center justify-between gap-1">
                           <div className="flex gap-1 flex-col">
                             <h3 className="font-semibold text-base">{exerciseGroup.exerciseName}</h3>
-                            <p className="text-xs text-muted-foreground">
-                              {exerciseGroup.totalSets} série
-                              {exerciseGroup.totalSets !== 1 ? 's' : ''} •{exerciseGroup.sets.reduce((total, set) => total + set.reps, 0)} reps au
-                              total
-                            </p>
+                            {(() => {
+                              const isGroupIsometric = isIsometricExercise(exerciseGroup.exerciseName);
+                              const totalCount = exerciseGroup.sets.reduce((total, set) => total + set.reps, 0);
+
+                              if (isGroupIsometric) {
+                                const tutTarget = getOptimalTutTarget(exerciseGroup.exerciseName);
+                                const tutEval = evaluateTutStatus(totalCount, tutTarget);
+
+                                return (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <p className="text-xs text-muted-foreground">
+                                      {exerciseGroup.totalSets} série{exerciseGroup.totalSets !== 1 ? 's' : ''} •{' '}
+                                      <strong className="text-foreground font-mono">{totalCount}s TUT</strong>
+                                    </p>
+                                    <span
+                                      className={cn(
+                                        'text-[10px] px-1.5 py-0.2 rounded font-semibold border',
+                                        tutEval.badgeBg,
+                                        tutEval.badgeText,
+                                        tutEval.badgeBorder
+                                      )}
+                                    >
+                                      {tutEval.shortLabel}
+                                    </span>
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <p className="text-xs text-muted-foreground">
+                                  {exerciseGroup.totalSets} série{exerciseGroup.totalSets !== 1 ? 's' : ''} • {totalCount} reps au total
+                                </p>
+                              );
+                            })()}
                           </div>
                           <div className="flex gap-1 flex-col">
                             {exerciseGroup.variants.map((variant) => (

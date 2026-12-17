@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import type { Program, WorkoutSet } from '@/lib/types';
 import { cn, formatWeight } from '@/lib/utils';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Check, Copy, ExternalLink, Flame, Sparkles, X, Zap } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import { Check, Copy, Sparkles, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 const GEMINI_APP_URL = 'https://gemini.google.com/app';
@@ -131,7 +131,7 @@ export function QuickAiPopin({ todaySession, selectedProgram, selectedSession, w
   return (
     <>
       {/* Floating Sticky Trigger Button Container - Aligned with max-w-md layout */}
-      <div className="fixed bottom-20 left-0 right-0 z-40 pointer-events-none">
+      <div className="fixed bottom-34 left-0 right-0 z-40 pointer-events-none">
         <div className="mx-auto max-w-md px-4 flex justify-end">
           <button
             type="button"

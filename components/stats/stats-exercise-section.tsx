@@ -9,10 +9,36 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { EXERCISES } from '@/lib/exercises';
 import { useReactFormPersistence } from '@/lib/form-persistence';
+import {
+  calculateLeverageScore,
+  getExerciseLeverageProgress,
+  getHspuProgression,
+  getSetLeverageLevel,
+  isLeverageExercise,
+  LEVERAGE_LEVELS,
+} from '@/lib/leverage';
 import { calculate1RM, groupSetsBySession } from '@/lib/stats-utils';
+import { evaluateTutStatus, getOptimalTutTarget, isIsometricExercise } from '@/lib/tut';
 import type { WorkoutSet } from '@/lib/types';
 import { calculateEstimated1RM, cn, formatDate, formatReps, formatWeight, isBW } from '@/lib/utils';
-import { BicepsFlexed, Check, ChevronDown, Dumbbell, Flame, Search, Sparkles, Star, TrendingUp, Trophy, Zap } from 'lucide-react';
+import {
+  BicepsFlexed,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Dumbbell,
+  Flame,
+  Layers,
+  Lock,
+  Rocket,
+  Search,
+  Sparkles,
+  Star,
+  Timer,
+  TrendingUp,
+  Trophy,
+  Zap,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
@@ -97,8 +123,18 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
     const counts = new Map<string, number>();
 
     exerciseSets.forEach((s) => {
-      const vars = s.variants && s.variants.length > 0 ? s.variants : ['default'];
-      vars.forEach((v) => {
+      const vars: string[] = [];
+      if (s.variants && s.variants.length > 0) {
+        vars.push(...s.variants.filter((v) => v !== 'default'));
+      }
+      if (s.exoVariant) {
+        vars.push(s.exoVariant);
+      }
+      if (vars.length === 0) {
+        vars.push('default');
+      }
+      const uniqueVars = Array.from(new Set(vars));
+      uniqueVars.forEach((v) => {
         counts.set(v, (counts.get(v) || 0) + 1);
       });
     });
@@ -122,9 +158,9 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
       exerciseSets = exerciseSets.filter((s) => {
         const vars = s.variants || [];
         if (selectedVariant === 'default') {
-          return vars.length === 0 || vars.includes('default');
+          return (vars.length === 0 || vars.includes('default')) && !s.exoVariant;
         }
-        return vars.includes(selectedVariant as any);
+        return vars.includes(selectedVariant as any) || (s.exoVariant && s.exoVariant.toLowerCase() === selectedVariant.toLowerCase());
       });
     }
     const counts = new Map<string, number>();
@@ -174,9 +210,9 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
       sets = sets.filter((s) => {
         const vars = s.variants || [];
         if (selectedVariant === 'default') {
-          return vars.length === 0 || vars.includes('default');
+          return (vars.length === 0 || vars.includes('default')) && !s.exoVariant;
         }
-        return vars.includes(selectedVariant as any);
+        return vars.includes(selectedVariant as any) || (s.exoVariant && s.exoVariant.toLowerCase() === selectedVariant.toLowerCase());
       });
     }
 
@@ -287,6 +323,49 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
       }));
   }, [filteredExerciseSets, selectedExercise, exerciseData]);
 
+  // Évaluation de la progression sur l'échelle de levier pour la callisthénie
+  const isLeverage = useMemo(() => isLeverageExercise(selectedExercise, history), [selectedExercise, history]);
+
+  const leverageProgress = useMemo(() => getExerciseLeverageProgress(selectedExercise, history), [selectedExercise, history]);
+
+  // Progression spécifique à la filière HSPU & 90° Push Up
+  const hspuProgression = useMemo(() => getHspuProgression(selectedExercise, history), [selectedExercise, history]);
+
+  const leverageChartData = useMemo(() => {
+    if (!isLeverage) return [];
+    const sessions = groupSetsBySession(filteredExerciseSets);
+    const sessionLeverage = Array.from(sessions.entries()).map(([sessionKey, sets]) => {
+      const validSets = sets
+        .map((s) => ({ set: s, level: getSetLeverageLevel(s) }))
+        .filter((item): item is { set: WorkoutSet; level: NonNullable<typeof item.level> } => item.level !== null);
+
+      if (validSets.length === 0) return null;
+
+      const best = validSets.sort((a, b) => {
+        const scoreA = calculateLeverageScore(a.level.level, a.set.reps, a.set.weight);
+        const scoreB = calculateLeverageScore(b.level.level, b.set.reps, b.set.weight);
+        return scoreB - scoreA;
+      })[0];
+
+      const score = calculateLeverageScore(best.level.level, best.set.reps, best.set.weight);
+
+      return {
+        sessionKey,
+        date: formatDate(new Date(sessionKey)),
+        value: score,
+        score,
+        levelLabel: best.level.label,
+        reps: best.set.reps,
+        weight: best.set.weight,
+        label: 'Score de Levier normalisé',
+      };
+    });
+
+    return sessionLeverage
+      .filter((b): b is NonNullable<typeof b> => b !== null)
+      .sort((a, b) => new Date(a.sessionKey).getTime() - new Date(b.sessionKey).getTime());
+  }, [isLeverage, filteredExerciseSets]);
+
   const maxRepsPerSet = useMemo(() => {
     if (filteredExerciseSets.length === 0) return null;
     const bestSet = filteredExerciseSets.reduce((max, current) => (current.reps > (max?.reps ?? -1) ? current : max), filteredExerciseSets[0]);
@@ -321,6 +400,36 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
     }));
     return oneRMs.reduce((max, current) => (current.oneRM > max.oneRM ? current : max));
   }, [filteredExerciseSets, exerciseData]);
+
+  // Analyse du Volume Isométrique Cumulé (TUT)
+  const isIsometric = useMemo(() => isIsometricExercise(selectedExercise, exerciseData), [selectedExercise, exerciseData]);
+
+  const tutStats = useMemo(() => {
+    if (!isIsometric || filteredExerciseSets.length === 0) return null;
+    const sessions = groupSetsBySession(filteredExerciseSets);
+    const sessionTuts = Array.from(sessions.entries()).map(([sessionKey, sets]) => {
+      const total = sets.reduce((sum, s) => sum + (s.reps || 0), 0);
+      return { sessionKey, date: new Date(sessionKey), totalTut: total, setsCount: sets.length };
+    });
+
+    if (sessionTuts.length === 0) return null;
+
+    const target = getOptimalTutTarget(selectedExercise);
+    const maxSessionTut = sessionTuts.reduce((max, s) => (s.totalTut > max.totalTut ? s : max), sessionTuts[0]);
+    const totalAllSessions = sessionTuts.reduce((sum, s) => sum + s.totalTut, 0);
+    const avgSessionTut = Math.round((totalAllSessions / sessionTuts.length) * 10) / 10;
+    const optimalSessionsCount = sessionTuts.filter((s) => s.totalTut >= target.optimalMin && s.totalTut <= target.optimalMax).length;
+    const optimalPercent = Math.round((optimalSessionsCount / sessionTuts.length) * 100);
+
+    return {
+      target,
+      maxSessionTut,
+      avgSessionTut,
+      optimalSessionsCount,
+      optimalPercent,
+      totalSessions: sessionTuts.length,
+    };
+  }, [isIsometric, filteredExerciseSets, selectedExercise]);
 
   const stats = useMemo(() => {
     if (chartData.length === 0) return null;
@@ -608,6 +717,181 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
             </Card>
           )}
 
+          {/* Échelle de Levier Mécanique (Street Workout / Callisthénie) */}
+          {isLeverage && leverageProgress.unlockedCount > 0 && (
+            <Card className="border border-purple-500/30 bg-gradient-to-br from-card via-purple-500/5 to-card shadow-xs overflow-hidden">
+              <CardHeader className="p-4 pb-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400">
+                      <Rocket className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-base font-bold flex items-center gap-1.5">
+                        <span>Échelle de Levier &amp; Détection de Level Up</span>
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30">
+                          {leverageProgress.unlockedCount}/6 Paliers
+                        </span>
+                      </CardTitle>
+                      <CardDescription className="text-xs">Hiérarchie biomécanique par allongement du bras de levier</CardDescription>
+                    </div>
+                  </div>
+
+                  {leverageProgress.currentMaxLevel && (
+                    <div className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-card border border-border/60 shadow-2xs">
+                      <span className="text-muted-foreground">Palier actuel :</span>
+                      <span className={cn('font-bold', leverageProgress.currentMaxLevel.badgeText)}>
+                        Lvl {leverageProgress.currentMaxLevel.level} • {leverageProgress.currentMaxLevel.label}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+
+              <CardContent className="p-4 pt-0 space-y-3.5">
+                {/* Grille des 6 paliers avec statut et record */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                  {leverageProgress.tiers.map((tier) => (
+                    <div
+                      key={tier.level.id}
+                      className={cn(
+                        'p-2.5 rounded-xl border flex flex-col justify-between transition-all',
+                        tier.isCurrentTier
+                          ? 'bg-purple-500/10 border-purple-500/40 ring-1 ring-purple-500/30 shadow-xs'
+                          : tier.unlocked
+                            ? 'bg-card/90 border-border/70 shadow-2xs'
+                            : 'bg-muted/20 border-border/30 opacity-60'
+                      )}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Niveau {tier.level.level}</span>
+                          {tier.unlocked ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                          ) : (
+                            <Lock className="h-3 w-3 text-muted-foreground/60 shrink-0" />
+                          )}
+                        </div>
+
+                        <p className="text-xs font-bold text-foreground truncate">{tier.level.label}</p>
+                        <p className="text-[10px] text-muted-foreground line-clamp-2 leading-tight">{tier.level.description}</p>
+                      </div>
+
+                      <div className="mt-2 pt-2 border-t border-border/40 space-y-0.5">
+                        <div className="flex items-baseline justify-between">
+                          <span className="text-[10px] text-muted-foreground">Record :</span>
+                          <span className="text-xs font-mono font-bold text-foreground">{tier.unlocked ? `${tier.bestHoldSeconds}s` : '—'}</span>
+                        </div>
+                        {tier.unlocked && (
+                          <div className="flex items-baseline justify-between text-[10px] text-muted-foreground">
+                            <span>Score :</span>
+                            <span className="font-mono font-semibold text-primary">{tier.bestScore} pts</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Historique des Level Ups (Jalons débloqués) */}
+                {leverageProgress.levelUpEvents.length > 0 && (
+                  <div className="rounded-xl border border-border/60 bg-card/60 p-3 space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                      <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                      <span>Historique des Level Ups Débloqués</span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {leverageProgress.levelUpEvents.map((evt) => (
+                        <div
+                          key={evt.level.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border/70 text-xs shadow-2xs"
+                        >
+                          <Rocket className="h-3 w-3 text-purple-500 shrink-0" />
+                          <span className="font-bold text-foreground">{evt.level.label}</span>
+                          <span className="text-muted-foreground font-mono">
+                            ({evt.holdSeconds}s • {evt.score} pts)
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">le {formatDate(evt.date)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Progression HSPU & 90° Bent-Arm Push-Up */}
+          {hspuProgression.isHspu && hspuProgression.tiers.some((t) => t.unlocked) && (
+            <Card className="border border-sky-500/30 bg-gradient-to-br from-card via-sky-500/5 to-card shadow-xs overflow-hidden">
+              <CardHeader className="p-4 pb-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                      <Flame className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-base font-bold flex items-center gap-1.5">
+                        <span>Progression HSPU &amp; 90° Bent-Arm Push-Up</span>
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        Du développé vertical strict à la transition bent arm planche (Straddle ➔ Full)
+                      </CardDescription>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-card border border-border/60 shadow-2xs">
+                    <span className="text-muted-foreground">Niveau atteint :</span>
+                    <span className="font-bold text-sky-600 dark:text-sky-400">{hspuProgression.currentMasteryTier}</span>
+                  </div>
+                </div>
+              </CardHeader>
+
+              <CardContent className="p-4 pt-0 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {hspuProgression.tiers.map((tier) => (
+                    <div
+                      key={tier.id}
+                      className={cn(
+                        'p-3 rounded-xl border flex flex-col justify-between transition-all',
+                        tier.isCurrentTier
+                          ? 'bg-sky-500/10 border-sky-500/40 ring-1 ring-sky-500/30 shadow-xs'
+                          : tier.unlocked
+                            ? 'bg-card/90 border-border/70 shadow-2xs'
+                            : 'bg-muted/20 border-border/30 opacity-60'
+                      )}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className={cn('text-[10px] font-bold px-1.5 py-0.2 rounded border', tier.badgeBg, tier.badgeText, tier.badgeBorder)}>
+                            {tier.shortName}
+                          </span>
+                          {tier.unlocked ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                          ) : (
+                            <Lock className="h-3 w-3 text-muted-foreground/60 shrink-0" />
+                          )}
+                        </div>
+
+                        <p className="text-sm font-bold text-foreground">{tier.label}</p>
+                        <p className="text-[11px] text-muted-foreground leading-tight">{tier.description}</p>
+                      </div>
+
+                      <div className="mt-3 pt-2 border-t border-border/40 flex items-baseline justify-between text-xs">
+                        <span className="text-muted-foreground">Meilleure série :</span>
+                        <span className="font-mono font-bold text-foreground">
+                          {tier.unlocked ? `${tier.bestReps} rep${tier.bestReps > 1 ? 's' : ''}` : '—'}
+                          {tier.bestDate && <span className="text-[10px] text-muted-foreground font-normal ml-1">({formatDate(tier.bestDate)})</span>}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {stats && (
             <div className="space-y-4">
               <header className="flex items-center gap-2">
@@ -671,13 +955,47 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                       <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
                         <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-sky-500">
                           <TrendingUp className="h-3 w-3" />
-                          {repType === 'time' ? 'Max Temps / Session' : 'Max Reps / Session'}
+                          {repType === 'time' ? 'Max TUT / Session' : 'Max Reps / Session'}
                         </span>
                       </div>
                       <p className="text-xl font-black text-foreground font-mono">{formatReps(maxPerSession.count, selectedExercise)}</p>
                       <p className="text-[11px] text-muted-foreground">{formatDate(maxPerSession.date)}</p>
                     </CardContent>
                   </Card>
+                )}
+                {isIsometric && tutStats && (
+                  <>
+                    <Card className="border border-border/60 bg-gradient-to-br from-card to-card/60 shadow-2xs">
+                      <CardContent className="p-3 space-y-1">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+                          <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-emerald-500">
+                            <Timer className="h-3 w-3" />
+                            Moyenne TUT / Session
+                          </span>
+                        </div>
+                        <p className="text-xl font-black text-foreground font-mono">{tutStats.avgSessionTut}s</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          sur {tutStats.totalSessions} séance{tutStats.totalSessions > 1 ? 's' : ''}
+                        </p>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="border border-border/60 bg-gradient-to-br from-card to-card/60 shadow-2xs">
+                      <CardContent className="p-3 space-y-1">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+                          <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-purple-500">
+                            <Zap className="h-3 w-3" />
+                            Zone Cible ({tutStats.target.optimalMin}-{tutStats.target.optimalMax}s)
+                          </span>
+                        </div>
+                        <p className="text-xl font-black text-purple-600 dark:text-purple-400 font-mono">{tutStats.optimalPercent}%</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {tutStats.optimalSessionsCount}/{tutStats.totalSessions} séance
+                          {tutStats.optimalSessionsCount > 1 ? 's' : ''} dans le sweet spot
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </>
                 )}
               </div>
             </div>
@@ -698,6 +1016,73 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                 <ConsistencyHeatmap key={selectedExercise} history={selectedExerciseHistory} />
               </CardContent>
             </Card>
+
+            {leverageChartData.length > 0 && (
+              <Card className="bg-gradient-to-br from-card via-purple-500/5 to-card border-purple-500/30">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <CardTitle className="text-base flex items-center gap-1.5">
+                        <Rocket className="h-4 w-4 text-purple-500" />
+                        <span>Progression du Score de Levier (Effort Normalisé)</span>
+                      </CardTitle>
+                      <CardDescription>Visualisation de la progression continue à travers les variantes (Tuck ➔ Full)</CardDescription>
+                    </div>
+                    <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30">
+                      Record: {Math.max(...leverageChartData.map((d) => d.score))} pts
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <ChartContainer
+                    config={{
+                      value: {
+                        label: 'Score normalisé',
+                        color: 'hsl(270, 75%, 60%)',
+                      },
+                    }}
+                    className="h-[250px] w-full"
+                  >
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={leverageChartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                        <XAxis dataKey="date" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} className="fill-muted-foreground" />
+                        <YAxis
+                          tick={{ fontSize: 11 }}
+                          tickLine={false}
+                          axisLine={false}
+                          className="fill-muted-foreground"
+                          domain={['dataMin - 10', 'dataMax + 10']}
+                        />
+                        <ChartTooltip
+                          content={({ active, payload }) => {
+                            if (!active || !payload?.length) return null;
+                            const d = payload[0].payload;
+                            return (
+                              <div className="rounded-lg border bg-background p-2.5 shadow-md space-y-1 text-xs">
+                                <p className="font-bold text-foreground">{d.date}</p>
+                                <p className="text-purple-600 dark:text-purple-400 font-semibold">
+                                  Palier : {d.levelLabel} ({d.reps}s)
+                                </p>
+                                <p className="font-mono text-primary font-bold">Score normalisé : {d.score} pts</p>
+                              </div>
+                            );
+                          }}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="value"
+                          stroke="hsl(270, 75%, 60%)"
+                          strokeWidth={2.5}
+                          dot={{ r: 4, fill: 'hsl(270, 75%, 60%)', strokeWidth: 1.5, stroke: 'hsl(var(--background))' }}
+                          activeDot={{ r: 6 }}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </ChartContainer>
+                </CardContent>
+              </Card>
+            )}
 
             {bestPerfChartData.length > 0 && (
               <Card className="bg-gradient-to-br from-card to-card/50 border-border/50">
@@ -779,8 +1164,24 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
 
             <Card className="bg-gradient-to-br from-card to-card/50 border-border/50">
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">{repType === 'time' ? 'Total Time Progress' : 'Total Reps Progress'}</CardTitle>
-                <CardDescription>{repType === 'time' ? 'Cumulé du temps par session' : 'Cumulé des reps par session'}</CardDescription>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <CardTitle className="text-base flex items-center gap-1.5">
+                      {repType === 'time' && <Timer className="h-4 w-4 text-primary" />}
+                      <span>{repType === 'time' ? 'Volume Isométrique Cumulé (TUT / session)' : 'Total Reps Progress'}</span>
+                    </CardTitle>
+                    <CardDescription>
+                      {repType === 'time'
+                        ? `Temps sous tension cumulé par session (Cible recommandée : ${tutStats?.target.optimalMin ?? 25}s - ${tutStats?.target.optimalMax ?? 45}s)`
+                        : 'Cumulé des reps par session'}
+                    </CardDescription>
+                  </div>
+                  {repType === 'time' && tutStats && (
+                    <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                      Sweet spot : {tutStats.target.optimalMin}s - {tutStats.target.optimalMax}s
+                    </span>
+                  )}
+                </div>
               </CardHeader>
               <CardContent>
                 {chartData.length > 0 ? (

@@ -10,6 +10,7 @@ export const WORKOUT_VARIANTS = [
   'one leg',
   'straddle',
   'half lay',
+  'full',
   'supi',
   'prona',
   'l-sit',
