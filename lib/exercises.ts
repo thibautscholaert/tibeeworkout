@@ -403,6 +403,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
     isPowerlifting: false,
     bodyweight: true,
     repType: 'time',
+    repTypeUnit: 'second',
     category: ['skill', 'push_vertical'],
     strengthType: 'skill',
     equipment: 'parallette',
@@ -417,6 +418,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
     category: ['push_vertical', 'push_horizontal'],
     strengthType: 'strength',
     equipment: 'bar',
+    exoVariants: ['RTO', 'RTO full'],
   },
   {
     name: 'Ring support hold',
@@ -661,6 +663,7 @@ const EXERCISE_DEFINITIONS: Exercise[] = [
     isPowerlifting: false,
     bodyweight: false,
     repType: 'time',
+    repTypeUnit: 'minute',
     category: ['cardio', 'conditioning'],
     strengthType: 'endurance',
     equipment: 'machine',

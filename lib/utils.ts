@@ -45,6 +45,9 @@ export function formatReps(reps: number, exerciseName?: string): string {
   if (exerciseName) {
     const exercise = EXERCISES.find((ex) => ex.name.toLocaleLowerCase() === exerciseName.toLocaleLowerCase());
     if (exercise?.repType === 'time') {
+      if (exercise.repTypeUnit === 'minute') {
+        return `${reps} min`;
+      }
       return `${reps}''`;
     }
   }

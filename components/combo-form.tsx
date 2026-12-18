@@ -11,7 +11,7 @@ import { createRestAlert, getChronoElapsed, startChronoIfNeeded } from '@/lib/ch
 import { EXERCISES, getDefaultEquipment } from '@/lib/exercises';
 import { WORKOUT_EQUIPMENT, WORKOUT_VARIANTS, type ComboExerciseItemData, type WorkoutEquipment, type WorkoutVariant } from '@/lib/schemas';
 import { cn } from '@/lib/utils';
-import { ArrowDown, ArrowUp, Bed, Check, ChevronDown, Dumbbell, Flame, Layers, Loader2, Plus, Trash2, Zap } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bed, Check, ChevronDown, Dumbbell, Flame, Layers, Loader2, Plus, Sparkles, Trash2, Zap } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -395,44 +395,125 @@ export function ComboForm({ fetchHistory, setRestAlert }: ComboFormProps) {
                         onClick={() => updateStep(step.id, { variantsOpen: !step.variantsOpen })}
                         className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
                       >
-                        <span>Variantes {step.variants.length > 0 && `(${step.variants.length})`}</span>
+                        <span>
+                          Variantes{' '}
+                          {(step.variants.length > 0 || Boolean(step.exoVariant)) &&
+                            `(${step.variants.length + (step.exoVariant ? 1 : 0)})`}
+                        </span>
                         <ChevronDown className={cn('h-3 w-3 transition-transform', step.variantsOpen && 'rotate-180')} />
                       </button>
 
-                      {step.variants.length > 0 && (
-                        <div className="flex gap-1 flex-wrap">
-                          {step.variants.map((v) => (
-                            <Badge
-                              key={v}
-                              variant="secondary"
-                              className="text-[10px] h-4 px-1 cursor-pointer"
-                              onClick={() => toggleVariant(step.id, v)}
-                            >
-                              {v} ✕
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
+                      <div className="flex gap-1 flex-wrap items-center">
+                        {step.exoVariant && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] h-4 px-1 cursor-pointer bg-sky-500/15 text-sky-700 dark:text-sky-400 border border-sky-500/30 hover:bg-sky-500/25"
+                            onClick={() => updateStep(step.id, { exoVariant: '' })}
+                            title="Supprimer la variante spécifique"
+                          >
+                            {step.exoVariant} ✕
+                          </Badge>
+                        )}
+                        {step.variants.map((v) => (
+                          <Badge
+                            key={v}
+                            variant="secondary"
+                            className="text-[10px] h-4 px-1 cursor-pointer"
+                            onClick={() => toggleVariant(step.id, v)}
+                          >
+                            {v} ✕
+                          </Badge>
+                        ))}
+                      </div>
                     </div>
 
                     {step.variantsOpen && (
-                      <div className="flex flex-wrap gap-1 p-2 rounded-md bg-muted/40 border border-border/40 mt-1">
-                        {WORKOUT_VARIANTS.map((variant) => {
-                          const active = step.variants.includes(variant);
-                          return (
-                            <button
-                              key={variant}
-                              type="button"
-                              onClick={() => toggleVariant(step.id, variant)}
-                              className={cn(
-                                'px-2 py-0.5 rounded text-[11px] transition-colors',
-                                active ? 'bg-primary text-primary-foreground font-medium' : 'bg-background hover:bg-accent text-muted-foreground'
-                              )}
-                            >
-                              {variant}
-                            </button>
-                          );
-                        })}
+                      <div className="p-2.5 rounded-lg bg-muted/40 border border-border/40 mt-1.5 space-y-2.5">
+                        {/* Section 1 : Variante spécifique à l'exercice (exoVariant) */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-semibold text-muted-foreground flex items-center gap-1">
+                              <Sparkles className="h-3 w-3 text-sky-500" />
+                              <span>Précision variante (exoVariant) :</span>
+                            </span>
+                            {step.exoVariant && (
+                              <button
+                                type="button"
+                                onClick={() => updateStep(step.id, { exoVariant: '' })}
+                                className="text-[10px] text-muted-foreground hover:text-destructive cursor-pointer"
+                              >
+                                Effacer
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Chips des exoVariants prédéfinies si l'exercice en possède */}
+                          {exerciseData?.exoVariants && exerciseData.exoVariants.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {exerciseData.exoVariants.map((exoVar) => {
+                                const isSelected = step.exoVariant?.toLowerCase() === exoVar.toLowerCase();
+                                return (
+                                  <button
+                                    key={exoVar}
+                                    type="button"
+                                    onClick={() =>
+                                      updateStep(step.id, {
+                                        exoVariant: isSelected ? '' : exoVar,
+                                      })
+                                    }
+                                    className={cn(
+                                      'px-2 py-0.5 rounded text-[10px] font-medium transition-all cursor-pointer border',
+                                      isSelected
+                                        ? 'bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-500/40 font-bold shadow-2xs'
+                                        : 'bg-background hover:bg-accent text-muted-foreground border-border/40'
+                                    )}
+                                  >
+                                    {exoVar}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Champ de saisie libre pour exoVariant */}
+                          <Input
+                            value={step.exoVariant || ''}
+                            onChange={(e) => updateStep(step.id, { exoVariant: e.target.value })}
+                            placeholder={
+                              exerciseData?.exoVariants && exerciseData.exoVariants.length > 0
+                                ? 'Ou saisir une variante spécifique libre...'
+                                : 'Ex: prise neutre, incliné, tempo, scapula...'
+                            }
+                            className="h-7 text-xs bg-background/80 border-border/50"
+                          />
+                        </div>
+
+                        {/* Section 2 : Variantes générales d'exécution (WORKOUT_VARIANTS) */}
+                        <div className="space-y-1 pt-1.5 border-t border-border/30">
+                          <span className="text-[11px] font-semibold text-muted-foreground block">
+                            Variantes générales (levier / tempo) :
+                          </span>
+                          <div className="flex flex-wrap gap-1">
+                            {WORKOUT_VARIANTS.map((variant) => {
+                              const active = step.variants.includes(variant);
+                              return (
+                                <button
+                                  key={variant}
+                                  type="button"
+                                  onClick={() => toggleVariant(step.id, variant)}
+                                  className={cn(
+                                    'px-2 py-0.5 rounded text-[10px] transition-colors cursor-pointer border',
+                                    active
+                                      ? 'bg-primary text-primary-foreground font-medium border-primary'
+                                      : 'bg-background hover:bg-accent text-muted-foreground border-border/40'
+                                  )}
+                                >
+                                  {variant}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>

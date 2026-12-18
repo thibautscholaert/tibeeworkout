@@ -45,18 +45,25 @@ export interface SessionTutSummary {
 export function isIsometricExercise(exerciseName: string, exerciseData?: Exercise): boolean {
   if (!exerciseName) return false;
 
-  const data = exerciseData || EXERCISES.find((ex) => ex.name.toLowerCase() === exerciseName.toLowerCase());
+  const norm = exerciseName.trim().toLowerCase();
+  const data = exerciseData || EXERCISES.find((ex) => ex.name.toLowerCase() === norm);
+
+  // Les exercices avec unité explicite en minutes (ex: Handstand pratique globale, Bike) ne sont jamais du TUT en secondes
+  if (data?.repTypeUnit === 'minute') return false;
+
+  // L'exercice "Handstand" seul est un raccourci de session en minutes ; seul "Handstand hold" est un maintien isométrique en secondes
+  if (norm === 'handstand') return false;
 
   if (data) {
-    if (data.repType === 'time') return true;
-    if (data.repTypeUnit === 'second' || data.repTypeUnit === 'minute') return true;
     if (data.tags?.includes('Isometric')) return true;
+    if (data.repTypeUnit === 'second') return true;
+    if (data.repType === 'time' && norm.includes('hold')) return true;
   }
 
   // Détection complémentaire par figure statique de levier ou mot-clé
   if (isLeverageExercise(exerciseName)) return true;
 
-  return /hold|lever|planche|l-sit|v-sit|hang|plank|flag|manna/i.test(exerciseName);
+  return /hold|lever|planche|l-sit|v-sit|hang|plank|flag|manna/i.test(norm);
 }
 
 /**
@@ -64,7 +71,7 @@ export function isIsometricExercise(exerciseName: string, exerciseData?: Exercis
  */
 export function getExerciseStaticPattern(exerciseName: string): { pattern: StaticPattern; label: string } {
   const norm = (exerciseName || '').toLowerCase();
-  if (/planche|lean hold|pseudo planche/i.test(norm)) {
+  if (/planche|lean hold|pseudo planche|handstand/i.test(norm)) {
     return { pattern: 'push', label: 'Push Statique' };
   }
   if (/front lever|back lever|victorian|flag/i.test(norm)) {
@@ -86,6 +93,7 @@ export function getExerciseStaticPattern(exerciseName: string): { pattern: Stati
  * - Leviers purs (Front lever, Planche, etc.) : 10s min efficace (2x5-7s), 15s-35s zone optimale
  * - Assistance & Lean holds (Planche lean hold) : 15s min efficace, 20s-40s zone optimale
  * - Maintiens posturaux & suspension (Dead hang, Plank, Support) : 30s min, 45s-90s zone optimale
+ * - Équilibre & Maintien Vertical (Handstand hold) : 10s min efficace, 20s-45s zone optimale
  */
 export function getOptimalTutTarget(exerciseName: string): OptimalTutTarget {
   const norm = (exerciseName || '').toLowerCase();
@@ -112,7 +120,18 @@ export function getOptimalTutTarget(exerciseName: string): OptimalTutTarget {
     };
   }
 
-  // 3. Leviers purs & skills de force maximale (Front lever, Planche, Flag, etc.)
+  // 3. Maintiens verticaux & équilibre (Handstand hold)
+  if (/handstand/i.test(norm)) {
+    return {
+      minEffective: 10,
+      optimalMin: 20,
+      optimalMax: 45,
+      highVolumeMax: 60,
+      categoryLabel: 'Équilibre & Maintien Vertical',
+    };
+  }
+
+  // 4. Leviers purs & skills de force maximale (Front lever, Planche, Flag, etc.)
   // Adapté aux programmations de force pure (2 à 3 séries intenses de 5-8s)
   return {
     minEffective: 10,

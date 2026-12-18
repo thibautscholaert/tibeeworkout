@@ -100,7 +100,7 @@ export function getSmartExerciseDefaults(
 
   // 3. SCÉNARIO 3 : Aucune séance passée (Tout premier essai pour cet exercice)
   let fallbackWeight = 0;
-  let fallbackReps = isTimeBased ? 10 : 8;
+  let fallbackReps = exerciseData?.repTypeUnit === 'minute' ? 10 : isTimeBased ? 10 : 8;
 
   if (exerciseData?.warmupProtocol && exerciseData.warmupProtocol.length > 0) {
     const w = parseFloat(exerciseData.warmupProtocol[0].weight);

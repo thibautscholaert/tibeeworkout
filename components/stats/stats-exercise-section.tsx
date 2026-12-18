@@ -112,6 +112,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
 
   const exerciseData = useMemo(() => EXERCISES.find((ex) => ex.name === selectedExercise), [selectedExercise]);
   const repType = exerciseData?.repType ?? 'reps';
+  const isMinutes = exerciseData?.repTypeUnit === 'minute';
 
   // Dynamic variants present in history for the selected exercise AND current equipment
   const availableVariants = useMemo(() => {
@@ -237,10 +238,10 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
       .map((d) => ({
         date: d.date,
         value: d.value,
-        label: repType === 'time' ? 'Total Time' : 'Total Reps',
+        label: isMinutes ? 'Total Minutes' : repType === 'time' ? 'Total Time' : 'Total Reps',
         metricType: 'reps' as const,
       }));
-  }, [filteredExerciseSets, repType]);
+  }, [filteredExerciseSets, repType, isMinutes]);
 
   const bestPerfChartData = useMemo(() => {
     const sessions = groupSetsBySession(filteredExerciseSets);
@@ -938,7 +939,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                       <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
                         <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-orange-500">
                           <Flame className="h-3 w-3" />
-                          {repType === 'time' ? 'Max Temps / Série' : 'Max Reps / Série'}
+                          {repType === 'time' ? (isMinutes ? 'Max Durée / Série' : 'Max Temps / Série') : 'Max Reps / Série'}
                         </span>
                       </div>
                       <p className="text-xl font-black text-foreground font-mono">
@@ -955,7 +956,7 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                       <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
                         <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-sky-500">
                           <TrendingUp className="h-3 w-3" />
-                          {repType === 'time' ? 'Max TUT / Session' : 'Max Reps / Session'}
+                          {isIsometric ? 'Max TUT / Session' : repType === 'time' ? (isMinutes ? 'Max Durée / Session' : 'Max Temps / Session') : 'Max Reps / Session'}
                         </span>
                       </div>
                       <p className="text-xl font-black text-foreground font-mono">{formatReps(maxPerSession.count, selectedExercise)}</p>
@@ -1168,15 +1169,27 @@ export function StatsExerciseSection({ history }: StatsExerciseSectionProps) {
                   <div>
                     <CardTitle className="text-base flex items-center gap-1.5">
                       {repType === 'time' && <Timer className="h-4 w-4 text-primary" />}
-                      <span>{repType === 'time' ? 'Volume Isométrique Cumulé (TUT / session)' : 'Total Reps Progress'}</span>
+                      <span>
+                        {isIsometric
+                          ? 'Volume Isométrique Cumulé (TUT / session)'
+                          : repType === 'time'
+                          ? isMinutes
+                            ? 'Durée totale de pratique par session'
+                            : 'Temps total par session'
+                          : 'Total Reps Progress'}
+                      </span>
                     </CardTitle>
                     <CardDescription>
-                      {repType === 'time'
+                      {isIsometric
                         ? `Temps sous tension cumulé par session (Cible recommandée : ${tutStats?.target.optimalMin ?? 25}s - ${tutStats?.target.optimalMax ?? 45}s)`
+                        : repType === 'time'
+                        ? isMinutes
+                          ? 'Temps total de pratique cumulé par session en minutes'
+                          : 'Temps cumulé par session'
                         : 'Cumulé des reps par session'}
                     </CardDescription>
                   </div>
-                  {repType === 'time' && tutStats && (
+                  {isIsometric && tutStats && (
                     <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                       Sweet spot : {tutStats.target.optimalMin}s - {tutStats.target.optimalMax}s
                     </span>

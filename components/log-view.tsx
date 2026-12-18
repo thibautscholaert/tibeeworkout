@@ -253,7 +253,7 @@ const ExerciseSetItem = memo(
                 <span className="text-sm font-medium">{set.reps}</span>
                 {exo && (
                   <span className="text-sm text-muted-foreground">
-                    {exo.repType === 'time' ? (exo.repTypeUnit === 'minute' ? 'min' : 'sec') : 'rep'}s
+                    {exo.repType === 'time' ? (exo.repTypeUnit === 'minute' ? 'min' : 'sec') : `rep${set.reps > 1 ? 's' : ''}`}
                   </span>
                 )}
               </div>
@@ -799,7 +799,7 @@ export function LogView() {
   const setPreviewRepsLabel = (reps: number) => {
     return selectedExerciseData?.repType === 'time'
       ? selectedExerciseData.repTypeUnit === 'minute'
-        ? "'"
+        ? 'min'
         : "''"
       : `${'rep' + (reps > 1 ? 's' : '')}`;
   };
@@ -1617,11 +1617,28 @@ export function LogView() {
               <div className="rounded-2xl border border-border/60 bg-card p-3 shadow-xs space-y-2">
                 <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
                   <span className="flex items-center gap-1">
-                    {isIsometric ? <Timer className="h-3.5 w-3.5 text-amber-500" /> : <BicepsFlexed className="h-3.5 w-3.5 text-primary" />}
-                    <span>{isIsometric ? (selectedExerciseData?.repTypeUnit === 'minute' ? 'Maintien (min)' : 'Maintien (sec)') : 'Répétitions'}</span>
+                    {isIsometric ? (
+                      <Timer className="h-3.5 w-3.5 text-amber-500" />
+                    ) : selectedExerciseData?.repType === 'time' ? (
+                      <Timer className="h-3.5 w-3.5 text-primary" />
+                    ) : (
+                      <BicepsFlexed className="h-3.5 w-3.5 text-primary" />
+                    )}
+                    <span>
+                      {selectedExerciseData?.repType === 'time'
+                        ? selectedExerciseData?.repTypeUnit === 'minute'
+                          ? 'Durée (min)'
+                          : 'Maintien (sec)'
+                        : 'Répétitions'}
+                    </span>
                   </span>
                   <span className="font-mono text-[10px]">
-                    {setPreviewReps} {isIsometric ? (selectedExerciseData?.repTypeUnit === 'minute' ? 'min' : 'sec') : 'reps'}
+                    {setPreviewReps}{' '}
+                    {selectedExerciseData?.repType === 'time'
+                      ? selectedExerciseData?.repTypeUnit === 'minute'
+                        ? 'min'
+                        : 'sec'
+                      : 'reps'}
                   </span>
                 </div>
 
@@ -1682,7 +1699,13 @@ export function LogView() {
                             ? 'bg-primary text-primary-foreground border-primary shadow-2xs font-bold'
                             : 'bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border-border/40'
                         )}
-                        title={`${sc.value} ${isIsometric ? 'secondes' : 'reps'}`}
+                        title={`${sc.value} ${
+                          selectedExerciseData?.repType === 'time'
+                            ? selectedExerciseData?.repTypeUnit === 'minute'
+                              ? 'minutes'
+                              : 'secondes'
+                            : 'reps'
+                        }`}
                       >
                         {sc.label}
                       </button>
@@ -1820,8 +1843,9 @@ export function LogView() {
                 history={history}
                 selectedVariants={selectedVariants}
                 selectedExoVariant={selectedExoVariant}
+                selectedEquipment={selectedEquipment}
                 currentWeight={setPreviewWeight}
-                onSelectPerf={(weight, reps, variants, exoVariant) => {
+                onSelectPerf={(weight, reps, variants, exoVariant, equipment) => {
                   vibrate(HAPTIC_PATTERNS.light);
                   setValue('weight', roundToNearest5(weight));
                   setTargetWeight(roundToNearest5(weight));
@@ -1832,6 +1856,9 @@ export function LogView() {
                   }
                   if (exoVariant !== undefined) {
                     setValue('exoVariant', exoVariant, { shouldDirty: true, shouldValidate: true });
+                  }
+                  if (equipment) {
+                    setValue('equipment', equipment, { shouldDirty: true, shouldValidate: true });
                   }
                 }}
               />
@@ -2060,6 +2087,11 @@ export function LogView() {
                             <h3 className="font-semibold text-base">{exerciseGroup.exerciseName}</h3>
                             {(() => {
                               const isGroupIsometric = isIsometricExercise(exerciseGroup.exerciseName);
+                              const groupExo = EXERCISES.find(
+                                (ex) => ex.name.toLowerCase() === exerciseGroup.exerciseName.toLowerCase()
+                              );
+                              const isGroupTime = groupExo?.repType === 'time';
+                              const isGroupMinutes = groupExo?.repTypeUnit === 'minute';
                               const totalCount = exerciseGroup.sets.reduce((total, set) => total + set.reps, 0);
 
                               if (isGroupIsometric) {
@@ -2083,6 +2115,15 @@ export function LogView() {
                                       {tutEval.shortLabel}
                                     </span>
                                   </div>
+                                );
+                              }
+
+                              if (isGroupTime) {
+                                const unitLabel = isGroupMinutes ? 'min' : 'sec';
+                                return (
+                                  <p className="text-xs text-muted-foreground">
+                                    {exerciseGroup.totalSets} série{exerciseGroup.totalSets !== 1 ? 's' : ''} • {totalCount} {unitLabel} au total
+                                  </p>
                                 );
                               }
 
@@ -2177,7 +2218,7 @@ export function LogView() {
                             <Trophy className={`h-3 w-3 ${isNewRecord ? 'text-green-600' : ''}`} />
                             <span>
                               Today: {formatWeight(todayBest?.weight || 0, exerciseGroup.exerciseName)} × {todayBest?.reps || 0}
-                              {exo?.repTypeUnit === 'minute' ? "'" : "''"}
+                              {exo?.repType === 'time' ? (exo?.repTypeUnit === 'minute' ? ' min' : "''") : ' reps'}
                               {todayBest?.estimated1RM ? ` (~${todayBest.estimated1RM}kg)` : <></>}
                               {isNewRecord && todayScore > 0 ? ' 🔥' : <></>}
                             </span>
@@ -2195,7 +2236,9 @@ export function LogView() {
                           )}
                           <div className="flex items-center gap-1">
                             <BarChart3 className="h-3 w-3" />
-                            <span>{totalReps} reps total</span>
+                            <span>
+                              {totalReps} {exo?.repType === 'time' ? (exo?.repTypeUnit === 'minute' ? 'min' : 'sec') : 'reps'} total
+                            </span>
                           </div>
                         </div>
                       );

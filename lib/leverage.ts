@@ -182,14 +182,19 @@ export function isLeverageExercise(exerciseName: string, sets?: WorkoutSet[]): b
     return false;
   }
 
+  // Handstand et exercices en minutes ne relèvent pas de l'échelle des leviers biomécaniques
+  const meta = EXERCISES.find((e) => e.name.toLowerCase() === norm);
+  if (meta?.repTypeUnit === 'minute' || norm === 'handstand' || norm === 'handstand hold') {
+    return false;
+  }
+
   // 1. Détection par mot-clé de figure statique
   if (LEVERAGE_EXERCISE_KEYWORDS.some((kw) => norm.includes(kw))) {
     return true;
   }
 
   // 2. Détection par tag / catégorie dans les métadonnées de l'exercice
-  const meta = EXERCISES.find((e) => e.name.toLowerCase() === norm);
-  if (meta?.category?.includes('skill') && (meta.repType === 'time' || meta.tags?.includes('Isometric'))) {
+  if (meta?.category?.includes('skill') && meta.tags?.includes('Isometric') && LEVERAGE_EXERCISE_KEYWORDS.some((kw) => norm.includes(kw))) {
     return true;
   }
 
@@ -234,7 +239,7 @@ export function getSetLeverageLevel(set: {
     if (matchVariant) return lvl;
 
     // 2. Vérification dans exoVariant
-    if (exoVar && lvl.aliases.some((alias) => exoVar === alias || exoVar.includes(alias))) {
+    if (exoVar && lvl.aliases.some((alias) => exoVar === alias)) {
       return lvl;
     }
 

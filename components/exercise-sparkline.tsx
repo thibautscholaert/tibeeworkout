@@ -1,6 +1,6 @@
 'use client';
 
-import { EXERCISES } from '@/lib/exercises';
+import { EXERCISES, getDefaultEquipment } from '@/lib/exercises';
 import {
   calculateLeverageScore,
   getExerciseLeverageProgress,
@@ -10,7 +10,7 @@ import {
   type LeverageLevel,
   type LeverageTierId,
 } from '@/lib/leverage';
-import { type WorkoutVariant } from '@/lib/schemas';
+import { type WorkoutEquipment, type WorkoutVariant } from '@/lib/schemas';
 import { groupSetsBySession } from '@/lib/stats-utils';
 import type { WorkoutSet } from '@/lib/types';
 import { calculateEstimated1RM, cn, formatDate } from '@/lib/utils';
@@ -41,9 +41,10 @@ export interface SessionPoint {
   oneRM: number;
   variants: WorkoutVariant[];
   exoVariant?: string;
-  equipment?: string;
+  equipment?: WorkoutEquipment;
   value: number; // Valeur sur l'axe Y (1RM ou charge pour lesté, reps/secondes pour BW, ou score de levier normalisé)
   isTimeBased: boolean;
+  isMinutes?: boolean;
   isBodyweight: boolean;
   displayPerf: string;
   leverageLevel?: LeverageLevel | null;
@@ -58,8 +59,15 @@ interface ExerciseSparklineProps {
   history: WorkoutSet[];
   selectedVariants?: WorkoutVariant[];
   selectedExoVariant?: string;
+  selectedEquipment?: WorkoutEquipment;
   currentWeight?: number;
-  onSelectPerf?: (weight: number, reps: number, variants?: WorkoutVariant[], exoVariant?: string) => void;
+  onSelectPerf?: (
+    weight: number,
+    reps: number,
+    variants?: WorkoutVariant[],
+    exoVariant?: string,
+    equipment?: WorkoutEquipment
+  ) => void;
   className?: string;
 }
 
@@ -68,6 +76,7 @@ export const ExerciseSparkline = memo(function ExerciseSparkline({
   history,
   selectedVariants = [],
   selectedExoVariant,
+  selectedEquipment,
   currentWeight = 0,
   onSelectPerf,
   className,
@@ -75,35 +84,77 @@ export const ExerciseSparkline = memo(function ExerciseSparkline({
   const gradientId = useId();
   const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
 
+  const defaultEquipment = useMemo(() => getDefaultEquipment(exerciseName), [exerciseName]);
+
   const exerciseData = useMemo(() => EXERCISES.find((ex) => ex.name.toLowerCase() === exerciseName.toLowerCase()), [exerciseName]);
+  const isMinutes = exerciseData?.repTypeUnit === 'minute';
 
   // Détecter si l'exercice est à maintien isométrique (temps en secondes) ou répétitions
   const isTimeBased = useMemo(() => {
+    if (isMinutes) return false;
     if (exerciseData?.repType === 'time') return true;
-    if (exerciseData?.repTypeUnit === 'second' || exerciseData?.repTypeUnit === 'minute') return true;
+    if (exerciseData?.repTypeUnit === 'second') return true;
     return /hold|lever|planche|l-sit|v-sit|hang|plank|flag/i.test(exerciseName);
-  }, [exerciseData, exerciseName]);
+  }, [exerciseData, exerciseName, isMinutes]);
 
   const isBodyweightExercise = Boolean(exerciseData?.bodyweight);
 
-  // Récupérer tous les sets pour cet exercice
+  // Récupérer tous les sets pour cet exercice avec équipement normalisé
   const allExerciseSets = useMemo(() => {
     if (!exerciseName || history.length === 0) return [];
     const norm = exerciseName.toLowerCase();
-    return history.filter((s) => s.exerciseName.toLowerCase() === norm);
-  }, [exerciseName, history]);
+    return history
+      .filter((s) => s.exerciseName.toLowerCase() === norm)
+      .map((s) => ({
+        ...s,
+        equipment: (s.equipment || defaultEquipment) as WorkoutEquipment,
+      }));
+  }, [exerciseName, history, defaultEquipment]);
+
+  // Équipements uniques présents dans l'historique pour cet exercice
+  const availableEquipments = useMemo(() => {
+    const counts = new Map<WorkoutEquipment, number>();
+    allExerciseSets.forEach((s) => {
+      const eq = s.equipment;
+      counts.set(eq, (counts.get(eq) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([equipment, count]) => ({ equipment, count }));
+  }, [allExerciseSets]);
+
+  // Filtre d'équipement actif (synchronisé par défaut sur selectedEquipment si fourni)
+  const [equipmentFilter, setEquipmentFilter] = useState<WorkoutEquipment | 'all'>(() => {
+    if (selectedEquipment) return selectedEquipment;
+    if (availableEquipments.length > 0) return availableEquipments[0].equipment;
+    return defaultEquipment;
+  });
+
+  // Synchronisation contextuelle quand l'utilisateur change d'équipement dans le formulaire
+  useEffect(() => {
+    if (selectedEquipment) {
+      setEquipmentFilter(selectedEquipment);
+      setSelectedPointIndex(null);
+    }
+  }, [selectedEquipment]);
+
+  // Séries filtrées par équipement
+  const equipmentFilteredSets = useMemo(() => {
+    if (equipmentFilter === 'all') return allExerciseSets;
+    return allExerciseSets.filter((s) => s.equipment === equipmentFilter);
+  }, [allExerciseSets, equipmentFilter]);
 
   // Détection de figure statique de levier
-  const isLeverage = useMemo(() => isLeverageExercise(exerciseName, allExerciseSets), [exerciseName, allExerciseSets]);
+  const isLeverage = useMemo(() => isLeverageExercise(exerciseName, equipmentFilteredSets), [exerciseName, equipmentFilteredSets]);
 
-  const leverageProgress = useMemo(() => getExerciseLeverageProgress(exerciseName, allExerciseSets), [exerciseName, allExerciseSets]);
+  const leverageProgress = useMemo(() => getExerciseLeverageProgress(exerciseName, equipmentFilteredSets), [exerciseName, equipmentFilteredSets]);
 
   // Mode de métrique pour les leviers : Score normalisé vs Temps brut
   const [leverageMetricMode, setLeverageMetricMode] = useState<'score' | 'raw'>('score');
 
   // Séparation étanche : séries lestées vs séries au poids de corps (BW)
-  const weightedSets = useMemo(() => allExerciseSets.filter((s) => s.weight > 0), [allExerciseSets]);
-  const bodyweightSets = useMemo(() => allExerciseSets.filter((s) => s.weight === 0), [allExerciseSets]);
+  const weightedSets = useMemo(() => equipmentFilteredSets.filter((s) => s.weight > 0), [equipmentFilteredSets]);
+  const bodyweightSets = useMemo(() => equipmentFilteredSets.filter((s) => s.weight === 0), [equipmentFilteredSets]);
 
   const weightedSessionCount = useMemo(() => groupSetsBySession(weightedSets).size, [weightedSets]);
   const bwSessionCount = useMemo(() => groupSetsBySession(bodyweightSets).size, [bodyweightSets]);
@@ -236,8 +287,8 @@ export const ExerciseSparkline = memo(function ExerciseSparkline({
 
       const oneRM = bestSet.estimated1RM || calculateEstimated1RM(bestSet.weight, bestSet.reps, exerciseName) || bestSet.weight;
 
-      // Volume isométrique cumulé (TUT) de la séance
-      const sessionTotalTut = isTimeBased ? sets.reduce((sum, s) => sum + (s.reps || 0), 0) : undefined;
+      // Volume isométrique cumulé (TUT en secondes) ou temps total en minutes
+      const sessionTotalTut = isTimeBased || isMinutes ? sets.reduce((sum, s) => sum + (s.reps || 0), 0) : undefined;
       const sessionSetsCount = sets.length;
 
       // Palier de levier et score normalisé d'effort
@@ -260,6 +311,8 @@ export const ExerciseSparkline = memo(function ExerciseSparkline({
         displayPerf = `${bestSet.reps} reps × +${bestSet.weight}kg`;
       } else if (isLeverage && leverageScore !== undefined && selectedLeverageTier === 'all' && leverageMetricMode === 'score') {
         displayPerf = `${bestSet.reps}s hold • ${leverageScore} pts`;
+      } else if (isMinutes) {
+        displayPerf = `${bestSet.reps} min (BW)`;
       } else if (isTimeBased) {
         displayPerf = `${bestSet.reps}s hold (BW)`;
       } else {
@@ -278,6 +331,7 @@ export const ExerciseSparkline = memo(function ExerciseSparkline({
         equipment: bestSet.equipment,
         value,
         isTimeBased,
+        isMinutes,
         isBodyweight: weightMode === 'bodyweight',
         displayPerf,
         leverageLevel,
@@ -316,6 +370,40 @@ export const ExerciseSparkline = memo(function ExerciseSparkline({
   // Si aucun historique pour cet exercice
   if (allExerciseSets.length === 0) {
     return null;
+  }
+
+  // Si l'équipement sélectionné n'a pas encore d'historique
+  if (equipmentFilteredSets.length === 0 && allExerciseSets.length > 0) {
+    return (
+      <div className={cn('rounded-xl border border-border/50 bg-card/60 p-2.5 shadow-xs backdrop-blur-xs my-2', className)}>
+        <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
+            <span>
+              Nouvel équipement : <strong className="text-foreground capitalize">{equipmentFilter}</strong> (0 série)
+            </span>
+          </div>
+          {availableEquipments.length > 0 && (
+            <div className="flex items-center gap-1.5 text-[11px] flex-wrap">
+              <span className="text-muted-foreground">Historique :</span>
+              {availableEquipments.map((eq) => (
+                <button
+                  key={eq.equipment}
+                  type="button"
+                  onClick={() => {
+                    setEquipmentFilter(eq.equipment);
+                    setSelectedPointIndex(null);
+                  }}
+                  className="text-primary hover:underline font-medium cursor-pointer capitalize"
+                >
+                  {eq.equipment} ({eq.count})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
 
   // Si la variation demandée (variants / exoVariant) n'a pas encore d'historique dans ce mode
@@ -404,11 +492,60 @@ export const ExerciseSparkline = memo(function ExerciseSparkline({
         <div className="flex items-center gap-1.5 flex-wrap">
           <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
           <span className="text-xs font-semibold text-foreground">
-            {weightMode === 'weighted' ? 'Force Lestée' : isTimeBased ? 'Holds BW' : 'Volume BW'}
+            {weightMode === 'weighted' ? 'Force Lestée' : isMinutes ? 'Durée (min)' : isTimeBased ? 'Holds BW' : 'Volume BW'}
           </span>
+
+          {/* Badge équipement si plusieurs équipements présents dans l'historique ou filtre actif */}
+          {(availableEquipments.length > 1 || equipmentFilter !== 'all') && (
+            <span className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-primary/10 text-primary border border-primary/20 capitalize">
+              {equipmentFilter === 'all' ? 'Tous' : equipmentFilter}
+            </span>
+          )}
 
           {/* Résumé de la dernière performance (visible surtout quand replié) */}
           <span className="text-xs font-mono font-bold text-foreground">{lastPoint.displayPerf}</span>
+
+          {/* Onglets contextuels Équipement (visibles quand déplié si plusieurs équipements) */}
+          {isExpanded && availableEquipments.length > 1 && (
+            <div className="inline-flex rounded-md bg-muted/60 p-0.5 border border-border/40 text-[10px]">
+              {availableEquipments.map((eq) => (
+                <button
+                  key={eq.equipment}
+                  type="button"
+                  onClick={() => {
+                    setEquipmentFilter(eq.equipment);
+                    setSelectedPointIndex(null);
+                  }}
+                  className={cn(
+                    'px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer capitalize flex items-center gap-0.5',
+                    equipmentFilter === eq.equipment
+                      ? 'bg-background text-foreground shadow-2xs font-semibold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                  title={`Filtrer par ${eq.equipment}`}
+                >
+                  <span>{eq.equipment}</span>
+                  <span className="text-[9px] opacity-70">({eq.count})</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setEquipmentFilter('all');
+                  setSelectedPointIndex(null);
+                }}
+                className={cn(
+                  'px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer',
+                  equipmentFilter === 'all'
+                    ? 'bg-background text-foreground shadow-2xs font-semibold'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+                title="Afficher tous les équipements"
+              >
+                <span>Tous</span>
+              </button>
+            </div>
+          )}
 
           {/* Onglets contextuels Lesté vs BW (visibles quand déplié) */}
           {isExpanded && hasBothCategories && (
@@ -704,16 +841,34 @@ export const ExerciseSparkline = memo(function ExerciseSparkline({
                 </span>
               )}
 
+              {/* Badge équipement si plusieurs équipements présents dans l'historique ou filtre 'all' */}
+              {(availableEquipments.length > 1 || equipmentFilter === 'all') && activePoint.equipment && (
+                <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold bg-secondary/80 text-secondary-foreground border border-border/40 capitalize">
+                  {activePoint.equipment}
+                </span>
+              )}
+
               {/* Performance adaptée (sans mélange lesté / BW) */}
               <span className="font-semibold text-foreground text-xs whitespace-nowrap">{activePoint.displayPerf}</span>
 
-              {/* Volume isométrique cumulé (TUT) si plusieurs séries dans la séance */}
-              {activePoint.isTimeBased &&
+              {/* Volume isométrique cumulé (TUT) si plusieurs séries dans la séance (holds en secondes) */}
+              {!activePoint.isMinutes &&
+                activePoint.isTimeBased &&
                 activePoint.sessionTotalTut !== undefined &&
                 activePoint.sessionSetsCount !== undefined &&
                 activePoint.sessionSetsCount > 1 && (
                   <span className="text-[10px] text-muted-foreground font-mono bg-muted/60 px-1.5 py-0.2 rounded border border-border/40">
                     TUT {activePoint.sessionTotalTut}s ({activePoint.sessionSetsCount}s)
+                  </span>
+                )}
+
+              {/* Cumul en minutes si plusieurs séries */}
+              {activePoint.isMinutes &&
+                activePoint.sessionTotalTut !== undefined &&
+                activePoint.sessionSetsCount !== undefined &&
+                activePoint.sessionSetsCount > 1 && (
+                  <span className="text-[10px] text-muted-foreground font-mono bg-muted/60 px-1.5 py-0.2 rounded border border-border/40">
+                    Total {activePoint.sessionTotalTut} min ({activePoint.sessionSetsCount} séries)
                   </span>
                 )}
 
@@ -723,11 +878,19 @@ export const ExerciseSparkline = memo(function ExerciseSparkline({
               )}
             </div>
 
-            {/* Bouton pour appliquer la charge, répétitions et variations */}
+            {/* Bouton pour appliquer la charge, répétitions, variations et équipement */}
             {onSelectPerf && (
               <button
                 type="button"
-                onClick={() => onSelectPerf(activePoint.weight, activePoint.reps, activePoint.variants, activePoint.exoVariant)}
+                onClick={() =>
+                  onSelectPerf(
+                    activePoint.weight,
+                    activePoint.reps,
+                    activePoint.variants,
+                    activePoint.exoVariant,
+                    activePoint.equipment as WorkoutEquipment
+                  )
+                }
                 className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:text-primary/80 hover:bg-primary/10 px-1.5 py-0.5 rounded transition-colors shrink-0 cursor-pointer"
                 title="Appliquer cette séance dans le formulaire"
               >

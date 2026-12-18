@@ -35,10 +35,10 @@ export function getDynamicShortcuts(
 
   const exerciseData = EXERCISES.find((ex) => ex.name.toLowerCase() === exerciseName.toLowerCase());
   const isBW = Boolean(exerciseData?.bodyweight);
+  const isMinutes = exerciseData?.repTypeUnit === 'minute';
   const isTimeBased =
     exerciseData?.repType === 'time' ||
     exerciseData?.repTypeUnit === 'second' ||
-    exerciseData?.repTypeUnit === 'minute' ||
     /hold|lever|planche|l-sit|v-sit|hang|plank|flag/i.test(exerciseName);
 
   const norm = exerciseName.toLowerCase();
@@ -140,7 +140,7 @@ export function getDynamicShortcuts(
 
     if (uniqueReps.length > 0) {
       repShortcuts = uniqueReps.map((r) => ({
-        label: isTimeBased ? `${r}s` : `${r}`,
+        label: isMinutes ? `${r} min` : isTimeBased ? `${r}s` : `${r}`,
         value: r,
       }));
     }
@@ -148,7 +148,14 @@ export function getDynamicShortcuts(
 
   // Fallbacks si aucun historique ou trop peu de répétitions
   if (repShortcuts.length === 0) {
-    if (isTimeBased) {
+    if (isMinutes) {
+      repShortcuts = [
+        { label: '3 min', value: 3 },
+        { label: '5 min', value: 5 },
+        { label: '10 min', value: 10 },
+        { label: '15 min', value: 15 },
+      ];
+    } else if (isTimeBased) {
       repShortcuts = [
         { label: '5s', value: 5 },
         { label: '8s', value: 8 },
